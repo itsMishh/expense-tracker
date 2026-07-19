@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Personal expense tracker and budget manager. Track income, expenses, and savings for the current month.">
+
+  <!-- Content Security Policy: only allow resources from same origin -->
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com;">
+
+  <title>Expense Tracker — Dashboard</title>
+
+  <link rel="stylesheet" href="styles/globals.css">
+  <link rel="stylesheet" href="styles/layout.css">
+  <link rel="stylesheet" href="styles/components.css">
+  <link rel="stylesheet" href="styles/utilities.css">
+
+  <!-- TypeScript compiled output for this page -->
+  <script type="module" src="dist/modules/dashboard/dashboard.js"></script>
+</head>
+
+<body>
+
+  <!-- Skip link: keyboard/screen reader users jump straight to content -->
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <!-- ── Navigation ─────────────────────────────────────── -->
+  <header role="banner">
+    <nav class="nav" aria-label="Main navigation">
+      <div class="nav__brand">
+        <span class="nav__logo" aria-hidden="true">💰</span>
+        <span class="nav__title">Expense Tracker</span>
+      </div>
+
+      <ul class="nav__links" role="list">
+        <li><a href="index.html" class="nav__link nav__link--active" aria-current="page">Dashboard</a></li>
+        <li><a href="daily.html"   class="nav__link" aria-label="Daily expenses (coming soon)">Daily</a></li>
+        <li><a href="weekly.html"  class="nav__link" aria-label="Weekly expenses (coming soon)">Weekly</a></li>
+        <li><a href="monthly.html" class="nav__link" aria-label="Monthly expenses (coming soon)">Monthly</a></li>
+        <li><a href="budget.html"  class="nav__link" aria-label="Budget manager (coming soon)">Budget</a></li>
+      </ul>
+
+      <!-- Currency toggle -->
+      <div class="nav__actions">
+        <button
+          id="btn-currency-toggle"
+          class="btn btn--ghost btn--sm"
+          type="button"
+          aria-label="Toggle currency between CAD and USD"
+          aria-pressed="false">
+          CAD
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- ── Main Content ───────────────────────────────────── -->
+  <main id="main-content" tabindex="-1">
+
+    <!-- Page heading + period label -->
+    <div class="page-header">
+      <h1 class="page-title">Dashboard</h1>
+      <p class="page-subtitle" id="current-period" aria-live="polite">
+        <!-- Filled by JS: "July 2026" -->
+      </p>
+    </div>
+
+    <!-- ── Overview Cards ───────────────────────────────── -->
+    <section aria-labelledby="overview-heading">
+      <h2 id="overview-heading" class="sr-only">Monthly Summary</h2>
+
+      <div class="cards" role="list">
+
+        <article class="card card--balance" role="listitem">
+          <h3 class="card__label">Balance</h3>
+          <p class="card__value" id="overview-balance" aria-live="polite" aria-atomic="true">$0.00</p>
+          <p class="card__sub">Income − Expenses</p>
+        </article>
+
+        <article class="card card--income" role="listitem">
+          <h3 class="card__label">Income</h3>
+          <p class="card__value" id="overview-income" aria-live="polite" aria-atomic="true">$0.00</p>
+          <p class="card__sub">This month</p>
+        </article>
+
+        <article class="card card--expense" role="listitem">
+          <h3 class="card__label">Expenses</h3>
+          <p class="card__value" id="overview-expenses" aria-live="polite" aria-atomic="true">$0.00</p>
+          <p class="card__sub">This month</p>
+        </article>
+
+      </div>
+    </section>
+
+    <!-- ── Undo Toast ────────────────────────────────────── -->
+    <!-- Hidden by default, shown briefly after a delete action -->
+    <div
+      id="undo-toast"
+      class="toast toast--hidden"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true">
+      <span class="toast__message">Transaction deleted.</span>
+      <button id="btn-undo" class="btn btn--ghost btn--sm" type="button">Undo</button>
+    </div>
+
+    <!-- ── Transaction Table ─────────────────────────────── -->
+    <section aria-labelledby="transactions-heading">
+      <div class="section-header">
+        <h2 id="transactions-heading">Transactions</h2>
+        <p class="section-sub" id="transaction-count" aria-live="polite">0 this month</p>
+      </div>
+
+      <div class="table-wrapper" role="region" aria-label="Transaction table" tabindex="0">
+        <table class="expense-table" id="transaction-table">
+          <thead>
+            <tr>
+              <th scope="col" class="col-desc">Description</th>
+              <th scope="col" class="col-amount">Amount</th>
+              <th scope="col" class="col-type">Type</th>
+              <th scope="col" class="col-category">Category <span class="optional-label">(optional)</span></th>
+              <th scope="col" class="col-date">Date</th>
+              <th scope="col" class="col-actions"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+
+          <!-- Existing rows injected here by dashboard.ts -->
+          <tbody id="transaction-body">
+            <!-- JS renders rows here -->
+          </tbody>
+
+          <!-- Excel-style: permanent new-entry row at the bottom -->
+          <tfoot>
+            <tr id="new-entry-row" class="entry-row" aria-label="Add new transaction">
+              <td class="col-desc">
+                <label for="input-desc" class="sr-only">Description</label>
+                <input
+                  type="text"
+                  id="input-desc"
+                  class="entry-input"
+                  placeholder="Description…"
+                  maxlength="120"
+                  autocomplete="off"
+                  aria-required="true">
+              </td>
+              <td class="col-amount">
+                <label for="input-amount" class="sr-only">Amount</label>
+                <input
+                  type="number"
+                  id="input-amount"
+                  class="entry-input entry-input--amount"
+                  placeholder="0.00"
+                  min="0.01"
+                  max="999999.99"
+                  step="0.01"
+                  aria-required="true">
+              </td>
+              <td class="col-type">
+                <label for="input-type" class="sr-only">Type</label>
+                <select id="input-type" class="entry-select" aria-required="true">
+                  <option value="expense">Expense</option>
+                  <option value="income">Income</option>
+                </select>
+              </td>
+              <td class="col-category">
+                <label for="input-category" class="sr-only">Category (optional)</label>
+                <select id="input-category" class="entry-select">
+                  <option value="">— none —</option>
+                  <option value="Food">Food</option>
+                  <option value="Transport">Transport</option>
+                  <option value="Housing">Housing</option>
+                  <option value="Health">Health</option>
+                  <option value="Entertainment">Entertainment</option>
+                  <option value="Education">Education</option>
+                  <option value="Clothing">Clothing</option>
+                  <option value="Utilities">Utilities</option>
+                  <option value="Savings">Savings</option>
+                  <option value="Other">Other</option>
+                </select>
+              </td>
+              <td class="col-date">
+                <label for="input-date" class="sr-only">Date</label>
+                <input
+                  type="date"
+                  id="input-date"
+                  class="entry-input entry-input--date"
+                  aria-required="true">
+              </td>
+              <td class="col-actions">
+                <button
+                  id="btn-add"
+                  class="btn btn--add"
+                  type="button"
+                  aria-label="Add transaction (or press Enter in any field)">
+                  ＋
+                </button>
+              </td>
+            </tr>
+
+            <!-- Validation error row — hidden until there's an error -->
+            <tr id="entry-error-row" class="entry-error-row entry-error-row--hidden" aria-hidden="true">
+              <td colspan="6">
+                <p id="entry-error-msg" class="entry-error" role="alert"></p>
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <!-- Empty state: shown when no transactions exist -->
+      <div id="empty-state" class="empty-state empty-state--hidden" aria-hidden="true">
+        <p class="empty-state__text">No transactions this month yet.</p>
+        <p class="empty-state__hint">Start typing in the row above ↑</p>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- ── Footer ────────────────────────────────────────── -->
+  <footer class="footer" role="contentinfo">
+    <p class="footer__text">All data stored locally on your device.</p>
+  </footer>
+
+</body>
+</html>

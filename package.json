@@ -1,0 +1,13 @@
+{
+  "name": "expense-calculator",
+  "version": "0.1.0",
+  "description": "Personal expense tracker and budgeting tool. Client-side, TypeScript, no framework.",
+  "private": true,
+  "scripts": {
+    "dev": "tsc --watch",
+    "build": "tsc"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.0"
+  }
+}

@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Set monthly spending budgets per category and track how much you've used.">
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com;">
+
+  <title>Budget — Expense Tracker</title>
+
+  <link rel="stylesheet" href="styles/globals.css">
+  <link rel="stylesheet" href="styles/layout.css">
+  <link rel="stylesheet" href="styles/components.css">
+  <link rel="stylesheet" href="styles/utilities.css">
+
+  <script type="module" src="dist/modules/budget/budget.js"></script>
+</head>
+
+<body>
+
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header role="banner">
+    <nav class="nav" aria-label="Main navigation">
+      <div class="nav__brand">
+        <span class="nav__logo" aria-hidden="true">💰</span>
+        <span class="nav__title">Expense Tracker</span>
+      </div>
+
+      <ul class="nav__links" role="list">
+        <li><a href="index.html"   class="nav__link">Dashboard</a></li>
+        <li><a href="daily.html"   class="nav__link">Daily</a></li>
+        <li><a href="weekly.html"  class="nav__link">Weekly</a></li>
+        <li><a href="monthly.html" class="nav__link">Monthly</a></li>
+        <li><a href="budget.html"  class="nav__link nav__link--active" aria-current="page">Budget</a></li>
+      </ul>
+
+      <div class="nav__actions">
+        <button id="btn-currency-toggle" class="btn btn--ghost btn--sm" type="button"
+          aria-label="Toggle currency" aria-pressed="false">CAD</button>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main-content" tabindex="-1">
+
+    <div class="page-header">
+      <h1 class="page-title">Budget</h1>
+      <p class="page-subtitle" id="current-period" aria-live="polite"></p>
+    </div>
+
+    <!-- Budget summary cards -->
+    <section aria-labelledby="budget-overview-heading">
+      <h2 id="budget-overview-heading" class="sr-only">Budget Overview</h2>
+      <div class="cards" role="list">
+
+        <article class="card card--balance" role="listitem">
+          <h3 class="card__label">Total Budget</h3>
+          <p class="card__value" id="budget-total" aria-live="polite" aria-atomic="true">$0.00</p>
+          <p class="card__sub">Sum of all envelopes</p>
+        </article>
+
+        <article class="card card--expense" role="listitem">
+          <h3 class="card__label">Total Spent</h3>
+          <p class="card__value" id="budget-spent" aria-live="polite" aria-atomic="true">$0.00</p>
+          <p class="card__sub">This month</p>
+        </article>
+
+        <article class="card card--income" role="listitem">
+          <h3 class="card__label">Remaining</h3>
+          <p class="card__value" id="budget-remaining" aria-live="polite" aria-atomic="true">$0.00</p>
+          <p class="card__sub">Across all envelopes</p>
+        </article>
+
+      </div>
+    </section>
+
+    <!-- Budget envelopes table -->
+    <section aria-labelledby="envelopes-heading">
+      <div class="section-header">
+        <h2 id="envelopes-heading">Envelopes</h2>
+        <p class="section-sub" id="envelope-count" aria-live="polite">0 envelopes</p>
+      </div>
+
+      <div class="table-wrapper" role="region" aria-label="Budget envelopes table" tabindex="0">
+        <table class="expense-table budget-table" id="budget-table">
+          <thead>
+            <tr>
+              <th scope="col" class="col-category">Category</th>
+              <th scope="col" class="col-period">Period</th>
+              <th scope="col" class="col-limit">Limit</th>
+              <th scope="col" class="col-spent">Spent</th>
+              <th scope="col" class="col-remaining">Remaining</th>
+              <th scope="col" class="col-pulse">
+                Spending Pulse
+                <span class="col-hint">(75% = ⚠, 100% = ✕)</span>
+              </th>
+              <th scope="col" class="col-actions"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+
+          <!-- Existing envelopes rendered here by budget.ts -->
+          <tbody id="budget-body"></tbody>
+
+          <!-- Excel-style add row -->
+          <tfoot>
+            <tr id="new-budget-row" class="entry-row" aria-label="Add new budget envelope">
+              <td class="col-category">
+                <label for="input-category" class="sr-only">Category</label>
+                <select id="input-category" class="entry-select" aria-required="true">
+                  <option value="">— category —</option>
+                  <option value="Food">Food</option>
+                  <option value="Transport">Transport</option>
+                  <option value="Housing">Housing</option>
+                  <option value="Health">Health</option>
+                  <option value="Entertainment">Entertainment</option>
+                  <option value="Education">Education</option>
+                  <option value="Clothing">Clothing</option>
+                  <option value="Utilities">Utilities</option>
+                  <option value="Savings">Savings</option>
+                  <option value="Other">Other</option>
+                </select>
+              </td>
+              <td class="col-period">
+                <label for="input-period" class="sr-only">Period</label>
+                <select id="input-period" class="entry-select" aria-required="true">
+                  <option value="monthly">Monthly</option>
+                  <option value="weekly">Weekly</option>
+                </select>
+              </td>
+              <td class="col-limit">
+                <label for="input-limit" class="sr-only">Spending limit</label>
+                <input type="number" id="input-limit" class="entry-input entry-input--amount"
+                  placeholder="0.00" min="0.01" max="999999.99" step="0.01" aria-required="true">
+              </td>
+              <!-- Spent, Remaining, Pulse are computed — not in add row -->
+              <td class="col-spent" aria-hidden="true">—</td>
+              <td class="col-remaining" aria-hidden="true">—</td>
+              <td class="col-pulse" aria-hidden="true">—</td>
+              <td class="col-actions">
+                <button id="btn-add-budget" class="btn btn--add" type="button"
+                  aria-label="Add budget envelope (or press Enter)">＋</button>
+              </td>
+            </tr>
+            <tr id="entry-error-row" class="entry-error-row entry-error-row--hidden" aria-hidden="true">
+              <td colspan="7">
+                <p id="entry-error-msg" class="entry-error" role="alert"></p>
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <!-- Empty state -->
+      <div id="empty-state" class="empty-state empty-state--hidden" aria-hidden="true">
+        <p class="empty-state__text">No budget envelopes yet.</p>
+        <p class="empty-state__hint">Add a category and spending limit above ↑</p>
+      </div>
+
+    </section>
+
+    <!-- Spending breakdown by category (this month) -->
+    <section aria-labelledby="breakdown-heading">
+      <div class="section-header">
+        <h2 id="breakdown-heading">Monthly Spending by Category</h2>
+      </div>
+      <div class="table-wrapper" role="region" aria-label="Spending breakdown table" tabindex="0">
+        <table class="expense-table" id="breakdown-table">
+          <thead>
+            <tr>
+              <th scope="col" class="col-category">Category</th>
+              <th scope="col" class="col-amount">Spent This Month</th>
+              <th scope="col" class="col-amount">% of Total Spending</th>
+            </tr>
+          </thead>
+          <tbody id="breakdown-body">
+            <!-- Filled by budget.ts — one row per category that has spending -->
+          </tbody>
+        </table>
+      </div>
+      <div id="breakdown-empty" class="empty-state empty-state--hidden" aria-hidden="true">
+        <p class="empty-state__text">No spending recorded this month.</p>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="footer" role="contentinfo">
+    <p class="footer__text">All data stored locally on your device.</p>
+  </footer>
+
+</body>
+</html>

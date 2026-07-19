@@ -1,0 +1,232 @@
+import * as repo     from '../data/repositories/transaction.repo.js';
+import * as filter   from '../data/filters/transaction.filter.js';
+import * as currency from '../shared/utils/currency.utils.js';
+import { read, write } from '../data/db/local-storage.js';
+import { UndoStack } from '../shared/utils/undo.utils.js';
+import { todayISO, formatDateShort } from '../shared/utils/date.utils.js';
+import { validate } from '../shared/utils/validation.utils.js';
+import { STORAGE_KEYS, CURRENCIES, DEFAULT_CURRENCY } from '../core/constants/constants.js';
+import type { Transaction } from '../core/types/index.js';
+
+type Action =
+  | { kind: 'create'; id: string }
+  | { kind: 'delete'; tx: Transaction };
+
+export interface PageConfig {
+  getTransactions: (all: Transaction[]) => Transaction[];
+  countLabel: string;
+  periodLabel: string;
+}
+
+function q<T extends HTMLElement>(id: string): T {
+  const el = document.getElementById(id) as T | null;
+  if (!el) throw new Error(`[page] Missing element: #${id}`);
+  return el;
+}
+
+export function init(config: PageConfig): void {
+  document.addEventListener('DOMContentLoaded', () => {
+    const el = {
+      balance:   q('overview-balance'),
+      income:    q('overview-income'),
+      expenses:  q('overview-expenses'),
+      period:    q('current-period'),
+      txBody:    q('transaction-body'),
+      count:     q('transaction-count'),
+      empty:     q('empty-state'),
+      undoToast: q('undo-toast'),
+      errorRow:  q('entry-error-row'),
+      errorMsg:  q('entry-error-msg'),
+    };
+
+    const input = {
+      desc:     q<HTMLInputElement>('input-desc'),
+      amount:   q<HTMLInputElement>('input-amount'),
+      type:     q<HTMLSelectElement>('input-type'),
+      category: q<HTMLSelectElement>('input-category'),
+      date:     q<HTMLInputElement>('input-date'),
+    };
+
+    const btn = {
+      add:      q('btn-add'),
+      undo:     q('btn-undo'),
+      currency: q('btn-currency-toggle'),
+    };
+
+    let activeCurrency = read<string>(STORAGE_KEYS.CURRENCY) ?? DEFAULT_CURRENCY;
+
+    function applyCurrency(code: string): void {
+      const match = CURRENCIES.find(c => c.code === code) ?? CURRENCIES[0];
+      currency.setCurrency(match.code, match.locale);
+      btn.currency.textContent = match.code;
+      btn.currency.setAttribute('aria-label', `Currency: ${match.code}. Click to toggle.`);
+    }
+
+    const history = new UndoStack<Action>(10);
+    let toastTimer: ReturnType<typeof setTimeout> | null = null;
+
+    function showToast(): void {
+      if (toastTimer) clearTimeout(toastTimer);
+      el.undoToast.classList.remove('toast--hidden');
+      el.undoToast.removeAttribute('aria-hidden');
+      toastTimer = setTimeout(hideToast, 5000);
+    }
+
+    function hideToast(): void {
+      el.undoToast.classList.add('toast--hidden');
+      el.undoToast.setAttribute('aria-hidden', 'true');
+    }
+
+    function showError(msg: string): void {
+      el.errorMsg.textContent = msg;
+      el.errorRow.classList.remove('entry-error-row--hidden');
+      el.errorRow.removeAttribute('aria-hidden');
+    }
+
+    function hideError(): void {
+      el.errorMsg.textContent = '';
+      el.errorRow.classList.add('entry-error-row--hidden');
+      el.errorRow.setAttribute('aria-hidden', 'true');
+    }
+
+    function refresh(): void {
+      const txs = config.getTransactions(repo.getAll());
+      renderCards(txs);
+      renderRows(txs);
+      el.count.textContent = `${txs.length} ${config.countLabel}`;
+      el.empty.classList.toggle('empty-state--hidden', txs.length > 0);
+      el.empty.setAttribute('aria-hidden', txs.length > 0 ? 'true' : 'false');
+    }
+
+    function renderCards(txs: Transaction[]): void {
+      const income   = filter.sum(filter.byType(txs, 'income'));
+      const expenses = filter.sum(filter.byType(txs, 'expense'));
+      const balance  = income - expenses;
+      el.income.textContent   = currency.format(income);
+      el.expenses.textContent = currency.format(expenses);
+      el.balance.textContent  = currency.format(balance);
+      el.balance.classList.toggle('value--negative', balance < 0);
+    }
+
+    function renderRows(txs: Transaction[]): void {
+      el.txBody.textContent = '';
+      for (const tx of txs) el.txBody.appendChild(buildRow(tx));
+    }
+
+    function buildRow(tx: Transaction): HTMLTableRowElement {
+      const tr = document.createElement('tr');
+      tr.className = `tx-row tx-row--${tx.type}`;
+      tr.dataset['id'] = tx.id;
+
+      const cell = (cls: string, text: string): HTMLTableCellElement => {
+        const td = document.createElement('td');
+        td.className = cls;
+        td.textContent = text;
+        return td;
+      };
+
+      const badge = document.createElement('span');
+      badge.className = `badge badge--${tx.type}`;
+      badge.textContent = tx.type === 'expense' ? 'Expense' : 'Income';
+      const tdType = document.createElement('td');
+      tdType.className = 'col-type';
+      tdType.appendChild(badge);
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn btn--delete';
+      delBtn.setAttribute('aria-label', `Delete: ${tx.description}`);
+      delBtn.textContent = '✕';
+      delBtn.addEventListener('click', () => onDelete(tx.id));
+      const tdActions = document.createElement('td');
+      tdActions.className = 'col-actions';
+      tdActions.appendChild(delBtn);
+
+      tr.append(
+        cell('col-desc',     tx.description),
+        cell('col-amount',   currency.format(tx.amount)),
+        tdType,
+        cell('col-category', tx.category ?? '—'),
+        cell('col-date',     formatDateShort(tx.date)),
+        tdActions,
+      );
+      return tr;
+    }
+
+    function onAdd(): void {
+      hideError();
+      const desc   = input.desc.value.trim();
+      const amount = input.amount.value.trim();
+      const type   = input.type.value as Transaction['type'];
+      const cat    = input.category.value || 'Other';
+      const date   = input.date.value;
+
+      const err = validate({ desc, amount, date });
+      if (err) { showError(err); input.desc.focus(); return; }
+
+      const tx = repo.add({
+        description: desc,
+        amount: parseFloat(amount),
+        type,
+        category: cat as Transaction['category'],
+        date,
+      });
+      history.push({ kind: 'create', id: tx.id });
+
+      input.desc.value = '';
+      input.amount.value = '';
+      input.category.value = '';
+      input.desc.focus();
+      refresh();
+    }
+
+    function onDelete(id: string): void {
+      const tx = repo.remove(id);
+      if (!tx) return;
+      history.push({ kind: 'delete', tx });
+      refresh();
+      showToast();
+    }
+
+    function onUndo(): void {
+      const action = history.pop();
+      if (!action) return;
+      if (action.kind === 'delete') repo.restore(action.tx);
+      else repo.remove(action.id);
+      hideToast();
+      refresh();
+    }
+
+    function onCurrencyToggle(): void {
+      activeCurrency = activeCurrency === 'CAD' ? 'USD' : 'CAD';
+      write(STORAGE_KEYS.CURRENCY, activeCurrency);
+      applyCurrency(activeCurrency);
+      refresh();
+    }
+
+    btn.add.addEventListener('click', onAdd);
+    btn.undo.addEventListener('click', onUndo);
+    btn.currency.addEventListener('click', onCurrencyToggle);
+
+    [input.desc, input.amount, input.type, input.category, input.date].forEach(inp =>
+      inp.addEventListener('keydown', (e: Event) => {
+        if ((e as KeyboardEvent).key === 'Enter') { e.preventDefault(); onAdd(); }
+      })
+    );
+
+    window.addEventListener('storage', (e) => {
+      if (e.key === STORAGE_KEYS.TRANSACTIONS || e.key === STORAGE_KEYS.CURRENCY) {
+        if (e.key === STORAGE_KEYS.CURRENCY) {
+          activeCurrency = read<string>(STORAGE_KEYS.CURRENCY) ?? DEFAULT_CURRENCY;
+          applyCurrency(activeCurrency);
+        }
+        refresh();
+      }
+    });
+
+    input.date.value = todayISO();
+    el.period.textContent = config.periodLabel;
+    applyCurrency(activeCurrency);
+    refresh();
+  });
+}
