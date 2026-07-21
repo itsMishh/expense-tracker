@@ -8,6 +8,8 @@ import { validate } from '../shared/utils/validation.utils.js';
 import { STORAGE_KEYS, CURRENCIES, DEFAULT_CURRENCY } from '../core/constants/constants.js';
 import type { Transaction } from '../core/types/index.js';
 import { initContactForm } from './utils/contact.utils.js';
+import { initNavbar } from './utils/nav.utils.js';
+import { initTheme } from './utils/theme.utils.js';
 
 type Action =
   | { kind: 'create'; id: string }
@@ -228,6 +230,8 @@ export function init(config: PageConfig): void {
 
     // Contact Form Submission Handler
     initContactForm(showToast);
+    initNavbar();
+    initTheme();
 
     window.addEventListener('storage', (e) => {
       if (e.key === STORAGE_KEYS.TRANSACTIONS || e.key === STORAGE_KEYS.CURRENCY) {

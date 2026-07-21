@@ -8,6 +8,8 @@ import { validate } from '../../shared/utils/validation.utils.js';
 import { STORAGE_KEYS, CURRENCIES, DEFAULT_CURRENCY } from '../../core/constants/constants.js';
 import type { Transaction } from '../../core/types/index.js';
 import { initContactForm } from '../../shared/utils/contact.utils.js';
+import { initNavbar } from '../../shared/utils/nav.utils.js';
+import { initTheme } from '../../shared/utils/theme.utils.js';
 
 type Period = 'all' | 'daily' | 'weekly' | 'monthly';
 type Action =
@@ -232,6 +234,8 @@ const runInit = () => {
   );
 
   initContactForm(showToast);
+  initNavbar();
+  initTheme();
 
   window.addEventListener('storage', (e) => {
     if (e.key === STORAGE_KEYS.TRANSACTIONS || e.key === STORAGE_KEYS.CURRENCY) {

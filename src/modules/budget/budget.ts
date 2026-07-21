@@ -6,6 +6,8 @@ import { read, write } from '../../data/db/local-storage.js';
 import { STORAGE_KEYS, CURRENCIES, DEFAULT_CURRENCY } from '../../core/constants/constants.js';
 import type { Budget, Transaction } from '../../core/types/index.js';
 import { initContactForm } from '../../shared/utils/contact.utils.js';
+import { initNavbar } from '../../shared/utils/nav.utils.js';
+import { initTheme } from '../../shared/utils/theme.utils.js';
 
 function q<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id) as T | null;
@@ -329,6 +331,8 @@ const runInit = () => {
 
   // Contact Form Submission Handler
   initContactForm(showToast);
+  initNavbar();
+  initTheme();
 
   // Init
   el.period.textContent = new Date().toLocaleDateString('en-CA', { month: 'long', year: 'numeric' });

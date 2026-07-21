@@ -8,6 +8,8 @@ import { validate } from '../../shared/utils/validation.utils.js';
 import { STORAGE_KEYS, CURRENCIES, DEFAULT_CURRENCY } from '../../core/constants/constants.js';
 import type { Transaction } from '../../core/types/index.js';
 import { initContactForm } from '../../shared/utils/contact.utils.js';
+import { initNavbar } from '../../shared/utils/nav.utils.js';
+import { initTheme } from '../../shared/utils/theme.utils.js';
 
 type Action =
   | { kind: 'create'; id: string }
@@ -216,6 +218,8 @@ const runInit = () => {
 
   // Contact Form Submission Handler
   initContactForm(showToast);
+  initNavbar();
+  initTheme();
 
   // Sync UI when another tab modifies localStorage
   window.addEventListener('storage', (e) => {

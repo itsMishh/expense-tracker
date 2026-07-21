@@ -59,6 +59,38 @@
   --transition-normal: 0.2s ease;
 }
 
+/* Dark Mode variables */
+:root[data-theme="dark"] {
+  --bg-primary:  #141311;
+  --bg-card:     #1d1b19;
+  --bg-row-alt:  #252320;
+
+  --border-card:    #3a3733;
+  --border-grid:    #34322e;
+  --border-strong:  #6b665e;
+
+  --text-primary:   #f5f4f0;
+  --text-secondary: #c7c4be;
+  --text-muted:     #8a857f;
+
+  --panel-overview:     #4a3a2d;
+  --panel-transactions: #283a45;
+  --panel-breakdown:    #3b2d45;
+  --panel-earnings:     #223a28;
+
+  --color-income:        #4caf50;
+  --color-expense:       #ff5252;
+  --color-savings:       #ffa726;
+  --color-accent:        #d2b48c;
+
+  --color-income-light:  #1b2d1e;
+  --color-expense-light: #2d1b1a;
+  --color-savings-light: #2d2618;
+
+  --shadow-soft:  0 1px 4px rgba(0, 0, 0, 0.35);
+  --shadow-hover: 0 2px 8px rgba(0, 0, 0, 0.55);
+}
+
 /* Modern CSS Reset */
 *, *::before, *::after {
   box-sizing: border-box;

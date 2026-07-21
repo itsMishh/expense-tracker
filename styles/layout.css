@@ -37,6 +37,64 @@ header {
   letter-spacing: 0.01em;
 }
 
+/* Theme Toggle Button */
+.btn--theme-toggle {
+  background-color: transparent;
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  padding: 0.35rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
+  margin-left: auto;
+  margin-right: 0.5rem;
+}
+
+.btn--theme-toggle:hover {
+  background-color: var(--bg-row-alt);
+  border-color: var(--border-strong);
+}
+
+.btn--theme-toggle:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
+/* Hide correct icon based on data-theme */
+:root:not([data-theme="dark"]) .icon-sun {
+  display: none;
+}
+:root[data-theme="dark"] .icon-moon {
+  display: none;
+}
+
+/* Hamburger toggle button */
+.nav__toggle {
+  display: none;
+  background-color: transparent;
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  padding: 0.35rem;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.nav__toggle:hover {
+  background-color: var(--bg-row-alt);
+  border-color: var(--border-strong);
+}
+
+.nav__toggle:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
 /* Nav links — clean tab strip style */
 .nav__links {
   display: flex;
@@ -275,29 +333,53 @@ main {
 /* ── Responsive ────────────────────────────────────────── */
 @media (max-width: 768px) {
   .nav {
-    flex-wrap: wrap;
-    gap: 0;
+    flex-wrap: nowrap; /* Keep logo and menu button on same line */
+    justify-content: space-between;
     padding: 0.5rem var(--space-md);
   }
 
+  .nav__toggle {
+    display: inline-flex;
+  }
+
   .nav__links {
+    display: none; /* Hidden by default on mobile */
+    flex-direction: column;
+    position: absolute;
+    top: 100%;
+    left: 0;
     width: 100%;
-    border-left: 1px solid var(--border-grid);
-    border-top: 1px solid var(--border-grid);
-    margin-top: 0.4rem;
+    background-color: var(--bg-card);
+    border-left: none;
+    border-right: none;
+    border-top: 1px solid var(--border-strong);
+    border-bottom: 2px solid var(--border-strong);
+    margin-top: 0;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+    z-index: 200;
+  }
+
+  /* Reveal menu when drawer open class is active */
+  .nav__links.nav__links--open {
+    display: flex;
   }
 
   .nav__links li {
-    flex: 1;
-    display: flex;
+    display: block;
+    width: 100%;
   }
 
   .nav__link {
     width: 100%;
-    text-align: center;
-    border-right: 1px solid var(--border-grid);
-    font-size: 0.7rem;
-    padding: 0.45rem var(--space-xs);
+    text-align: left;
+    border-right: none;
+    border-bottom: 1px solid var(--border-grid);
+    font-size: 0.8rem;
+    padding: 0.75rem var(--space-md);
+  }
+
+  .nav__links li:last-child .nav__link {
+    border-bottom: none;
   }
 
   main {
