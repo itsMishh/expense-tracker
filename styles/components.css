@@ -20,7 +20,19 @@
   text-transform: uppercase;
   letter-spacing: 0.12em;
   color: var(--text-secondary);
+  margin-bottom: 0;
+}
+
+.card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   margin-bottom: var(--space-sm);
+}
+
+.card__icon {
+  flex-shrink: 0;
+  opacity: 0.85;
 }
 
 .card__value {
@@ -97,17 +109,18 @@
 }
 
 .btn--add {
-  background-color: var(--text-primary);
-  color: var(--bg-card);
-  border-color: var(--text-primary);
+  background-color: var(--color-accent);
+  color: #ffffff;
+  border-color: var(--color-accent);
   font-size: 1rem;
   border-radius: var(--radius-sm);
   padding: 0.3rem 0.7rem;
 }
 
 .btn--add:hover {
-  background-color: #2d2b28;
-  border-color: #2d2b28;
+  background-color: var(--color-accent);
+  border-color: var(--color-accent);
+  opacity: 0.95;
 }
 
 .btn--delete {
@@ -203,7 +216,7 @@
 
 /* ── Entry Row (spreadsheet inline input) ──────────────── */
 tfoot {
-  background-color: #f0f4f0;
+  background-color: var(--bg-tfoot);
   border-top: 2px dashed var(--border-strong);
 }
 
@@ -224,7 +237,7 @@ tfoot {
   font-family: var(--font-body);
   font-size: 0.875rem;
   color: var(--text-primary);
-  background-color: #fffffe;
+  background-color: var(--bg-input);
   border: 1px solid var(--border-card);
   border-radius: 0;
   outline: none;
@@ -237,7 +250,7 @@ tfoot {
 .entry-select:focus {
   border-color: var(--border-strong);
   box-shadow: inset 0 0 0 1px var(--border-strong);
-  background-color: #fffff8;
+  background-color: var(--bg-input-focus);
 }
 
 select.entry-select {
@@ -464,7 +477,7 @@ select.entry-select {
   .entry-row {
     display: block;
     padding: var(--space-md);
-    background-color: #f0f4f0 !important;
+    background-color: var(--bg-tfoot) !important;
     border-top: 2px dashed var(--border-strong);
   }
 

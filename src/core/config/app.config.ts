@@ -16,7 +16,7 @@ export const AppConfig = {
   },
 
   app: {
-    name: "Misha's Expense Calculator",
+    name: "Mishamath",
     version: '0.1.0',
   },
 } as const;

@@ -22,12 +22,16 @@ header {
   gap: var(--space-sm);
 }
 
-.nav__logo {
+.nav__brand-logo {
   display: block;
-  width: 20px;
-  height: 20px;
+  width: 34px;
+  height: 18px;
+  flex-shrink: 0;
   color: var(--text-primary);
+  transition: filter var(--transition-fast), color var(--transition-fast);
 }
+
+
 
 .nav__title {
   font-family: var(--font-heading);

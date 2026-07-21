@@ -29,6 +29,7 @@ const runInit = () => {
     errorRow:       q('entry-error-row'),
     errorMsg:       q('entry-error-msg'),
     undoToast:      q('undo-toast'),
+    statusMsg:      q('budget-status-message'),
   };
 
   const input = {
@@ -89,6 +90,27 @@ const runInit = () => {
     el.spent.textContent = currency.format(totalSpent);
     el.remaining.textContent = currency.format(remaining);
     el.remaining.classList.toggle('value--negative', remaining < 0);
+
+    // Calculate maximum envelope usage ratio for micro-copy message
+    let maxPercent = 0;
+    for (const b of budgets) {
+      const spent = filter.sum(filter.byCategory(monthExpenses, b.category));
+      const percent = b.limit > 0 ? (spent / b.limit) * 100 : 0;
+      if (percent > maxPercent) {
+        maxPercent = percent;
+      }
+    }
+
+    if (maxPercent >= 100) {
+      el.statusMsg.textContent = "Whoops. Your wallet is crying a little bit, but we’ll figure it out together.";
+      el.statusMsg.style.color = "var(--color-expense)";
+    } else if (maxPercent >= 75) {
+      el.statusMsg.textContent = "Careful, your wallet is crying a little bit, but we’ll figure it out together.";
+      el.statusMsg.style.color = "var(--color-savings)";
+    } else {
+      el.statusMsg.textContent = "Look at you being a financially responsible adult! Go get a biscuit.";
+      el.statusMsg.style.color = "var(--text-secondary)";
+    }
   }
 
   function renderEnvelopes(budgets: Budget[], monthExpenses: Transaction[]): void {

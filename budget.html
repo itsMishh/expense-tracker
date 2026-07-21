@@ -9,7 +9,7 @@
     content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com;">
   <script src="dist/shared/theme-init.js"></script>
 
-  <title>Budget — Misha's Expense Tracker</title>
+  <title>Budget — Mishamath</title>
 
   <link rel="stylesheet" href="styles/globals.css">
   <link rel="stylesheet" href="styles/layout.css">
@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="styles/utilities.css">
 
   <script type="module" src="dist/modules/budget/budget.js"></script>
+  <link rel='icon' type='image/svg+xml' href='assets/logo.svg'>
 </head>
 
 <body>
@@ -26,11 +27,17 @@
   <header role="banner">
     <nav class="nav" aria-label="Main navigation">
       <div class="nav__brand">
-        <svg class="nav__logo" width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="14" cy="14" r="11"></circle>
-          <path d="M14 8v12M17 11h-4.5a2.5 2.5 0 0 0 0 5h3a2.5 2.5 0 0 1 0 5H10"></path>
+        <svg class="nav__brand-logo" viewBox="160 130 530 280" fill="none" stroke="currentColor" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <g transform="translate(130, 60)">
+            <polyline points="50,330 200,90 310,190 420,90 540,250"></polyline>
+            <circle cx="50" cy="330" r="26" fill="currentColor" stroke="none"></circle>
+            <circle cx="200" cy="90" r="26" fill="currentColor" stroke="none"></circle>
+            <circle cx="310" cy="190" r="26" fill="currentColor" stroke="none"></circle>
+            <circle cx="420" cy="90" r="26" fill="currentColor" stroke="none"></circle>
+            <circle cx="540" cy="250" r="26" fill="currentColor" stroke="none"></circle>
+          </g>
         </svg>
-        <span class="nav__title">Misha's Expense Tracker</span>
+        <span class="nav__title" style="font-weight:800; letter-spacing:-0.02em;">Mishamath</span>
       </div>
 
       <!-- Theme toggle button -->
@@ -87,21 +94,43 @@
       <div class="cards" role="list">
 
         <article class="card card--balance" role="listitem">
-          <h3 class="card__label">Total Budget</h3>
+          <div class="card__header">
+            <h3 class="card__label">Total Budget</h3>
+            <svg class="card__icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--text-secondary);">
+              <line x1="4" y1="21" x2="4" y2="14"></line>
+              <line x1="12" y1="21" x2="12" y2="10"></line>
+              <line x1="20" y1="21" x2="20" y2="6"></line>
+              <line x1="4" y1="14" x2="12" y2="10"></line>
+              <line x1="12" y1="10" x2="20" y2="6"></line>
+            </svg>
+          </div>
           <p class="card__value" id="budget-total" aria-live="polite" aria-atomic="true">$0.00</p>
           <p class="card__sub">Sum of all envelopes</p>
         </article>
 
         <article class="card card--expense" role="listitem">
-          <h3 class="card__label">Total Spent</h3>
+          <div class="card__header">
+            <h3 class="card__label">Total Spent</h3>
+            <svg class="card__icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--color-expense);">
+              <circle cx="9" cy="21" r="1"></circle>
+              <circle cx="20" cy="21" r="1"></circle>
+              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+            </svg>
+          </div>
           <p class="card__value" id="budget-spent" aria-live="polite" aria-atomic="true">$0.00</p>
           <p class="card__sub">This month</p>
         </article>
 
         <article class="card card--income" role="listitem">
-          <h3 class="card__label">Remaining</h3>
+          <div class="card__header">
+            <h3 class="card__label">Remaining</h3>
+            <svg class="card__icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--color-income);">
+              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+              <polyline points="22 4 12 14.01 9 11.01"></polyline>
+            </svg>
+          </div>
           <p class="card__value" id="budget-remaining" aria-live="polite" aria-atomic="true">$0.00</p>
-          <p class="card__sub">Across all envelopes</p>
+          <p class="card__sub" id="budget-status-message">Across all envelopes</p>
         </article>
 
       </div>
@@ -228,7 +257,7 @@
   <section id="contact-section" class="contact-section" aria-labelledby="contact-heading">
     <div class="contact-card">
       <h2 id="contact-heading" class="contact-title">Get in Touch</h2>
-      <p class="contact-desc">Have a question or feedback? Send Misha a message directly.</p>
+      <p class="contact-desc">Have a question or feedback? Send Mishamath support directly.</p>
       <form id="contact-form" class="contact-form">
         <div class="form-group">
           <label for="contact-name">Name</label>
@@ -250,7 +279,7 @@
   <!-- ── Footer ────────────────────────────────────────── -->
   <footer class="footer" role="contentinfo">
     <div class="footer__content">
-      <p class="footer__text">© 2026 Misha's Expense Tracker. All rights reserved.</p>
+      <p class="footer__text">© 2026 Mishamath. All rights reserved.</p>
       <div class="footer__links">
         <a href="#contact-section" class="footer__link">Support</a>
         <a href="#" class="footer__link" id="btn-privacy-policy">Privacy Policy</a>

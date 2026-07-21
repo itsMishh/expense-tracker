@@ -54,7 +54,7 @@ export function initContactForm(showToast: () => void): void {
     })
       .then((response) => {
         if (response.ok) {
-          updateToast('Message sent! Misha will get back to you soon.');
+          updateToast('Message sent! Mishamath support will get back to you soon.');
           contactForm.reset();
         } else {
           updateToast('Failed to send. Please verify Formspree activation.');
