@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="View financial statistics, savings rates, and category distribution.">
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com;">
+
+  <title>Analytics — Misha's Expense Tracker</title>
+
+  <link rel="stylesheet" href="styles/globals.css">
+  <link rel="stylesheet" href="styles/layout.css">
+  <link rel="stylesheet" href="styles/components.css">
+  <link rel="stylesheet" href="styles/utilities.css">
+
+  <script type="module" src="dist/modules/analytics/analytics.js"></script>
+</head>
+
+<body>
+
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header role="banner">
+    <nav class="nav" aria-label="Main navigation">
+      <div class="nav__brand">
+        <svg class="nav__logo" width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="14" cy="14" r="11"></circle>
+          <path d="M14 8v12M17 11h-4.5a2.5 2.5 0 0 0 0 5h3a2.5 2.5 0 0 1 0 5H10"></path>
+        </svg>
+        <span class="nav__title">Misha's Expense Tracker</span>
+      </div>
+
+      <ul class="nav__links" role="list">
+        <li><a href="index.html"     class="nav__link">Home</a></li>
+        <li><a href="expenses.html"  class="nav__link">Expenses</a></li>
+        <li><a href="earnings.html"  class="nav__link">Earnings</a></li>
+        <li><a href="budget.html"    class="nav__link">Budget</a></li>
+        <li><a href="analytics.html" class="nav__link nav__link--active" aria-current="page">Analytics</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="main-content" tabindex="-1">
+
+    <div class="page-header">
+      <div class="page-header__top">
+        <h1 class="page-title">Analytics</h1>
+        <button id="btn-currency-toggle" class="btn btn--currency" type="button"
+          aria-label="Toggle currency between CAD and USD" aria-pressed="false">CAD</button>
+      </div>
+      <p class="page-subtitle" id="current-period" aria-live="polite"></p>
+    </div>
+
+    <!-- Period filter tabs -->
+    <div class="filter-bar" role="group" aria-label="Filter by period">
+      <button class="filter-tab" id="filter-all"     data-filter="all"     type="button">All</button>
+      <button class="filter-tab" id="filter-daily"   data-filter="daily"   type="button">Daily</button>
+      <button class="filter-tab" id="filter-weekly"  data-filter="weekly"  type="button">Weekly</button>
+      <button class="filter-tab" id="filter-monthly" data-filter="monthly" type="button">Monthly</button>
+    </div>
+
+    <!-- Summary cards -->
+    <section aria-labelledby="overview-heading">
+      <h2 id="overview-heading" class="sr-only">Financial Metrics</h2>
+      <div class="cards" role="list">
+
+        <article class="card card--balance" role="listitem">
+          <h3 class="card__label">Net Savings</h3>
+          <p class="card__value" id="overview-savings" aria-live="polite" aria-atomic="true">$0.00</p>
+          <p class="card__sub" id="card-savings-period">This period</p>
+        </article>
+
+        <article class="card" role="listitem">
+          <h3 class="card__label">Savings Rate</h3>
+          <p class="card__value" id="overview-savings-rate" aria-live="polite" aria-atomic="true">0%</p>
+          <p class="card__sub">Of Total Income</p>
+        </article>
+
+        <article class="card card--income" role="listitem">
+          <h3 class="card__label">Total Income</h3>
+          <p class="card__value" id="overview-income" aria-live="polite" aria-atomic="true">$0.00</p>
+          <p class="card__sub">This period</p>
+        </article>
+
+        <article class="card card--expense" role="listitem">
+          <h3 class="card__label">Total Expenses</h3>
+          <p class="card__value" id="overview-expenses" aria-live="polite" aria-atomic="true">$0.00</p>
+          <p class="card__sub">This period</p>
+        </article>
+
+      </div>
+    </section>
+
+    <!-- Breakdown Section -->
+    <div style="display: grid; grid-template-columns: 2fr 1fr; gap: var(--space-xl); align-items: start; margin-bottom: var(--space-2xl);">
+      
+      <!-- Category breakdown table -->
+      <section aria-labelledby="breakdown-heading" style="margin-bottom: 0;">
+        <div class="section-header" style="background-color: var(--panel-breakdown);">
+          <h2 id="breakdown-heading">Category Spending Distribution</h2>
+          <p class="section-sub" id="breakdown-count">0 categories</p>
+        </div>
+
+        <div class="table-wrapper" role="region" aria-label="Category breakdown table" tabindex="0">
+          <table class="expense-table" id="breakdown-table">
+            <thead>
+              <tr>
+                <th scope="col" class="col-desc" style="width: 40%;">Category</th>
+                <th scope="col" class="col-amount" style="width: 25%;">Total Spent</th>
+                <th scope="col" class="col-category" style="width: 15%;">Percentage</th>
+                <th scope="col" class="col-date" style="width: 20%; display: table-cell;">Visual Ratio</th>
+              </tr>
+            </thead>
+            <tbody id="breakdown-body">
+              <!-- Rendered dynamically -->
+            </tbody>
+          </table>
+        </div>
+
+        <div id="empty-state" class="empty-state empty-state--hidden" aria-hidden="true">
+          <p class="empty-state__text">No expense data available for this period.</p>
+          <p class="empty-state__hint">Add expenses on the <a href="index.html">Home</a> page.</p>
+        </div>
+      </section>
+
+      <!-- Placeholder sidebar for reports/charts -->
+      <section aria-labelledby="reports-heading" style="background: var(--bg-card); border: 1px solid var(--border-strong); padding: var(--space-lg); display: flex; flex-direction: column; gap: var(--space-md);">
+        <h2 id="reports-heading" style="font-size: 0.72rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-primary); margin-bottom: var(--space-xs); border-bottom: 1px solid var(--border-grid); padding-bottom: var(--space-xs);">Visual Analytics</h2>
+        <div style="background-color: var(--bg-primary); border: 1px dashed var(--border-card); padding: var(--space-xl); text-align: center;">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--text-secondary)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: var(--space-sm); opacity: 0.7;">
+            <line x1="18" y1="20" x2="18" y2="10"></line>
+            <line x1="12" y1="20" x2="12" y2="4"></line>
+            <line x1="6" y1="20" x2="6" y2="14"></line>
+          </svg>
+          <p style="font-size: 0.8rem; font-weight: 600; color: var(--text-primary); margin-bottom: var(--space-xs);">Interactive Charts</p>
+          <p style="font-size: 0.72rem; color: var(--text-secondary);">Visual reporting and trend charts are coming soon in Version 2.0.</p>
+        </div>
+      </section>
+
+    </div>
+
+  </main>
+
+  <!-- ── Contact Section ────────────────────────────────── -->
+  <section id="contact-section" class="contact-section" aria-labelledby="contact-heading">
+    <div class="contact-card">
+      <h2 id="contact-heading" class="contact-title">Get in Touch</h2>
+      <p class="contact-desc">Have a question or feedback? Send Misha a message directly.</p>
+      <form id="contact-form" class="contact-form">
+        <div class="form-group">
+          <label for="contact-name">Name</label>
+          <input type="text" id="contact-name" class="entry-input" placeholder="Your Name" required>
+        </div>
+        <div class="form-group">
+          <label for="contact-email">Email</label>
+          <input type="email" id="contact-email" class="entry-input" placeholder="you@example.com" required>
+        </div>
+        <div class="form-group">
+          <label for="contact-message">Message</label>
+          <textarea id="contact-message" class="entry-input" rows="3" placeholder="How can we help?" required></textarea>
+        </div>
+        <button type="submit" class="btn btn--add" style="font-size: 0.95rem; padding: 0.6rem 1.2rem; width: 100%;">Send Message</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ── Footer ────────────────────────────────────────── -->
+  <footer class="footer" role="contentinfo">
+    <div class="footer__content">
+      <p class="footer__text">© 2026 Misha's Expense Tracker. All rights reserved.</p>
+      <div class="footer__links">
+        <a href="#contact-section" class="footer__link">Support</a>
+        <a href="#" class="footer__link" id="btn-privacy-policy">Privacy Policy</a>
+        <a href="#" class="footer__link" id="btn-terms">Terms of Service</a>
+      </div>
+      <p class="footer__security">🔒 Secured with local sandboxed storage. No data ever leaves your device.</p>
+    </div>
+  </footer>
+
+</body>
+</html>

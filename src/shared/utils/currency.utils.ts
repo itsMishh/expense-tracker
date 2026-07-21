@@ -9,5 +9,5 @@ export function setCurrency(code: string, locale: string): void {
 }
 
 export function format(amount: number): string {
-  return _fmt.format(Math.abs(amount));
+  return _fmt.format(amount);
 }

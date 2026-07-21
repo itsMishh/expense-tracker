@@ -282,17 +282,22 @@ main {
 
   .nav__links {
     width: 100%;
-    border-left: none;
+    border-left: 1px solid var(--border-grid);
     border-top: 1px solid var(--border-grid);
     margin-top: 0.4rem;
   }
 
-  .nav__link {
+  .nav__links li {
     flex: 1;
+    display: flex;
+  }
+
+  .nav__link {
+    width: 100%;
     text-align: center;
     border-right: 1px solid var(--border-grid);
     font-size: 0.7rem;
-    padding: 0.4rem 0.5rem;
+    padding: 0.45rem var(--space-xs);
   }
 
   main {

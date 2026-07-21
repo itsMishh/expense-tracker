@@ -30,4 +30,5 @@ export const PAGES = {
   EXPENSES:  'expenses.html',
   EARNINGS:  'earnings.html',
   BUDGET:    'budget.html',
+  ANALYTICS: 'analytics.html',
 } as const;

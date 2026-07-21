@@ -1,0 +1,202 @@
+import * as repo     from '../../data/repositories/transaction.repo.js';
+import * as filter   from '../../data/filters/transaction.filter.js';
+import * as currency from '../../shared/utils/currency.utils.js';
+import { read, write } from '../../data/db/local-storage.js';
+import { STORAGE_KEYS, CURRENCIES, DEFAULT_CURRENCY } from '../../core/constants/constants.js';
+import type { Transaction } from '../../core/types/index.js';
+import { initContactForm } from '../../shared/utils/contact.utils.js';
+
+type Period = 'all' | 'daily' | 'weekly' | 'monthly';
+
+function q<T extends HTMLElement>(id: string): T {
+  const el = document.getElementById(id) as T | null;
+  if (!el) throw new Error(`[analytics] Missing element: #${id}`);
+  return el;
+}
+
+function applyPeriodFilter(all: Transaction[], period: Period): Transaction[] {
+  if (period === 'daily')   return filter.today(all);
+  if (period === 'weekly')  return filter.thisWeek(all);
+  if (period === 'monthly') return filter.thisMonth(all);
+  return all;
+}
+
+function periodLabel(period: Period): string {
+  const now = new Date();
+  const dateStr = now.toLocaleDateString('en-CA', { month: 'long', day: 'numeric' });
+  if (period === 'daily')   return `Today, ${dateStr}`;
+  if (period === 'weekly')  return `This week`;
+  if (period === 'monthly') return now.toLocaleDateString('en-CA', { month: 'long', year: 'numeric' });
+  return 'All time';
+}
+
+const runInit = () => {
+  const el = {
+    savings:      q('overview-savings'),
+    savingsRate:  q('overview-savings-rate'),
+    income:       q('overview-income'),
+    expenses:     q('overview-expenses'),
+    period:       q('current-period'),
+    breakdown:    q('breakdown-body'),
+    breakdownCount: q('breakdown-count'),
+    empty:        q('empty-state'),
+    tableWrapper: q('breakdown-table').closest('.table-wrapper') as HTMLElement,
+  };
+
+  const btn = {
+    currency: q('btn-currency-toggle'),
+  };
+
+  let activePeriod: Period = 'monthly';
+  let activeCurrency = read<string>(STORAGE_KEYS.CURRENCY) ?? DEFAULT_CURRENCY;
+
+  function applyCurrency(code: string): void {
+    const match = CURRENCIES.find(c => c.code === code) ?? CURRENCIES[0];
+    currency.setCurrency(match.code, match.locale);
+    btn.currency.textContent = match.code;
+  }
+
+  function showToast(): void {
+    const undoToast = document.getElementById('undo-toast') as HTMLElement | null;
+    if (undoToast) {
+      undoToast.classList.remove('toast--hidden');
+      undoToast.removeAttribute('aria-hidden');
+      setTimeout(() => {
+        undoToast.classList.add('toast--hidden');
+        undoToast.setAttribute('aria-hidden', 'true');
+      }, 5000);
+    }
+  }
+
+  function refresh(): void {
+    const all = repo.getAll();
+    const periodTransactions = applyPeriodFilter(all, activePeriod);
+
+    const incomeTxs   = filter.byType(periodTransactions, 'income');
+    const expenseTxs  = filter.byType(periodTransactions, 'expense');
+
+    const totalIncome   = filter.sum(incomeTxs);
+    const totalExpenses = filter.sum(expenseTxs);
+    const netSavings    = totalIncome - totalExpenses;
+    const savingsRate   = totalIncome > 0 && netSavings > 0 ? (netSavings / totalIncome) * 100 : 0;
+
+    el.income.textContent       = currency.format(totalIncome);
+    el.expenses.textContent     = currency.format(totalExpenses);
+    el.savings.textContent      = currency.format(netSavings);
+    el.savings.classList.toggle('value--negative', netSavings < 0);
+    el.savingsRate.textContent  = `${savingsRate.toFixed(1)}%`;
+    el.period.textContent       = periodLabel(activePeriod);
+
+    // Compute Category distribution
+    const categorySums: Record<string, number> = {};
+    for (const tx of expenseTxs) {
+      const cat = tx.category ?? 'Other';
+      categorySums[cat] = (categorySums[cat] ?? 0) + tx.amount;
+    }
+
+    const sortedBreakdown = Object.entries(categorySums)
+      .map(([name, value]) => ({
+        name,
+        value,
+        percent: totalExpenses > 0 ? (value / totalExpenses) * 100 : 0,
+      }))
+      .sort((a, b) => b.value - a.value);
+
+    el.breakdownCount.textContent = `${sortedBreakdown.length} categor${sortedBreakdown.length !== 1 ? 'ies' : 'y'}`;
+    
+    renderBreakdown(sortedBreakdown);
+
+    const hasData = expenseTxs.length > 0;
+    el.empty.classList.toggle('empty-state--hidden', hasData);
+    el.empty.setAttribute('aria-hidden', hasData ? 'true' : 'false');
+    el.tableWrapper.style.display = hasData ? 'block' : 'none';
+  }
+
+  function renderBreakdown(items: Array<{ name: string; value: number; percent: number }>): void {
+    el.breakdown.textContent = '';
+    
+    for (const item of items) {
+      const tr = document.createElement('tr');
+      tr.className = 'tx-row';
+
+      const tdName = document.createElement('td');
+      tdName.className = 'col-desc';
+      tdName.setAttribute('data-label', 'Category');
+      tdName.textContent = item.name;
+
+      const tdAmount = document.createElement('td');
+      tdAmount.className = 'col-amount';
+      tdAmount.setAttribute('data-label', 'Total Spent');
+      tdAmount.textContent = currency.format(item.value);
+
+      const tdPercent = document.createElement('td');
+      tdPercent.className = 'col-category';
+      tdPercent.setAttribute('data-label', 'Percentage');
+      tdPercent.textContent = `${item.percent.toFixed(1)}%`;
+
+      const tdBar = document.createElement('td');
+      tdBar.className = 'col-date';
+      tdBar.setAttribute('data-label', 'Visual Ratio');
+      tdBar.style.display = 'table-cell';
+      
+      const pulseBar = document.createElement('div');
+      pulseBar.className = 'pulse-bar';
+      
+      const barFill = document.createElement('div');
+      barFill.className = 'pulse-bar__fill pulse-bar__fill--warning';
+      barFill.style.width = `${item.percent}%`;
+      
+      pulseBar.appendChild(barFill);
+      tdBar.appendChild(pulseBar);
+
+      tr.append(tdName, tdAmount, tdPercent, tdBar);
+      el.breakdown.appendChild(tr);
+    }
+  }
+
+  function onCurrencyToggle(): void {
+    activeCurrency = activeCurrency === 'CAD' ? 'USD' : 'CAD';
+    write(STORAGE_KEYS.CURRENCY, activeCurrency);
+    applyCurrency(activeCurrency);
+    refresh();
+  }
+
+  function setActiveTab(period: Period): void {
+    activePeriod = period;
+    document.querySelectorAll<HTMLButtonElement>('.filter-tab').forEach(tab => {
+      const isActive = tab.dataset['filter'] === period;
+      tab.classList.toggle('filter-tab--active', isActive);
+      tab.setAttribute('aria-pressed', String(isActive));
+    });
+    refresh();
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('.filter-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      setActiveTab(tab.dataset['filter'] as Period);
+    });
+  });
+
+  btn.currency.addEventListener('click', onCurrencyToggle);
+
+  initContactForm(showToast);
+
+  window.addEventListener('storage', (e) => {
+    if (e.key === STORAGE_KEYS.TRANSACTIONS || e.key === STORAGE_KEYS.CURRENCY) {
+      if (e.key === STORAGE_KEYS.CURRENCY) {
+        activeCurrency = read<string>(STORAGE_KEYS.CURRENCY) ?? DEFAULT_CURRENCY;
+        applyCurrency(activeCurrency);
+      }
+      refresh();
+    }
+  });
+
+  applyCurrency(activeCurrency);
+  setActiveTab('monthly');
+};
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', runInit);
+} else {
+  runInit();
+}
