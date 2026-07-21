@@ -7,6 +7,7 @@ import { todayISO, formatDateShort } from '../../shared/utils/date.utils.js';
 import { validate } from '../../shared/utils/validation.utils.js';
 import { STORAGE_KEYS, CURRENCIES, DEFAULT_CURRENCY } from '../../core/constants/constants.js';
 import type { Transaction } from '../../core/types/index.js';
+import { initContactForm } from '../../shared/utils/contact.utils.js';
 
 type Action =
   | { kind: 'create'; id: string }
@@ -20,7 +21,7 @@ function q<T extends HTMLElement>(id: string): T {
   return el;
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+const runInit = () => {
   const el = {
     balance:    q('overview-balance'),
     income:     q('overview-income'),
@@ -112,10 +113,11 @@ document.addEventListener('DOMContentLoaded', () => {
     tr.className = `tx-row tx-row--${tx.type}`;
     tr.dataset['id'] = tx.id;
 
-    const cell = (cls: string, text: string): HTMLTableCellElement => {
+    const cell = (cls: string, text: string, label: string): HTMLTableCellElement => {
       const td = document.createElement('td');
       td.className = cls;
       td.textContent = text;
+      td.setAttribute('data-label', label);
       return td;
     };
 
@@ -124,6 +126,7 @@ document.addEventListener('DOMContentLoaded', () => {
     badge.textContent = tx.type === 'expense' ? 'Expense' : 'Income';
     const tdType = document.createElement('td');
     tdType.className = 'col-type';
+    tdType.setAttribute('data-label', 'Type');
     tdType.appendChild(badge);
 
     const delBtn = document.createElement('button');
@@ -137,11 +140,11 @@ document.addEventListener('DOMContentLoaded', () => {
     tdActions.appendChild(delBtn);
 
     tr.append(
-      cell('col-desc',     tx.description),
-      cell('col-amount',   currency.format(tx.amount)),
+      cell('col-desc',     tx.description, 'Description'),
+      cell('col-amount',   currency.format(tx.amount), 'Amount'),
       tdType,
-      cell('col-category', tx.category ?? '—'),
-      cell('col-date',     formatDateShort(tx.date)),
+      cell('col-category', tx.category ?? '—', 'Category'),
+      cell('col-date',     formatDateShort(tx.date), 'Date'),
       tdActions,
     );
     return tr;
@@ -202,6 +205,18 @@ document.addEventListener('DOMContentLoaded', () => {
     })
   );
 
+  // Dropdown view switcher navigation redirection
+  const navSelect = document.getElementById('nav-view-select') as HTMLSelectElement | null;
+  if (navSelect) {
+    navSelect.addEventListener('change', (e) => {
+      const val = (e.target as HTMLSelectElement).value;
+      if (val) window.location.href = val;
+    });
+  }
+
+  // Contact Form Submission Handler
+  initContactForm(showToast);
+
   // Sync UI when another tab modifies localStorage
   window.addEventListener('storage', (e) => {
     if (e.key === STORAGE_KEYS.TRANSACTIONS || e.key === STORAGE_KEYS.CURRENCY) {
@@ -217,4 +232,10 @@ document.addEventListener('DOMContentLoaded', () => {
   el.period.textContent = new Date().toLocaleDateString('en-CA', { month: 'long', year: 'numeric' });
   applyCurrency(activeCurrency);
   refresh();
-});
+};
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', runInit);
+} else {
+  runInit();
+}

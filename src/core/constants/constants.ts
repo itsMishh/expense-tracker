@@ -27,8 +27,7 @@ export const DEFAULT_CURRENCY = 'CAD';
 
 export const PAGES = {
   DASHBOARD: 'index.html',
-  DAILY:     'daily.html',
-  WEEKLY:    'weekly.html',
-  MONTHLY:   'monthly.html',
+  EXPENSES:  'expenses.html',
+  EARNINGS:  'earnings.html',
   BUDGET:    'budget.html',
 } as const;

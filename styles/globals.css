@@ -1,6 +1,89 @@
-/* ============================================================
-   GLOBALS — CSS Variables, Reset, Typography
-   Generated after HTML is complete.
-   ============================================================ */
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
 
-/* TODO: Define color palette, spacing scale, font imports */
+:root {
+  /* Paper background — like a printed worksheet */
+  --bg-primary:  #f5f4f0;
+  --bg-card:     #ffffff;
+  --bg-row-alt:  #fafaf8;
+
+  /* Grid lines — thin, printed-spreadsheet feel */
+  --border-card:    #d8d5d0;
+  --border-grid:    #dddad6;
+  --border-strong:  #b0ada8;
+
+  /* Text */
+  --text-primary:   #1a1916;
+  --text-secondary: #6b6560;
+  --text-muted:     #9c9691;
+
+  /* Pastel panel header bands — matching the reference */
+  --panel-overview:     #f2e0d0;   /* warm peach */
+  --panel-transactions: #d4e6f0;   /* soft sky blue */
+  --panel-breakdown:    #e8d8f0;   /* soft lavender */
+  --panel-earnings:     #d4ead8;   /* soft sage green */
+
+  /* Semantic data colors */
+  --color-income:        #2d7a4f;
+  --color-expense:       #c0392b;
+  --color-savings:       #b07a1a;
+  --color-accent:        #8b6f47;
+
+  --color-income-light:  #eaf5ee;
+  --color-expense-light: #fdf0ee;
+  --color-savings-light: #fdf6e3;
+
+  /* Fonts */
+  --font-heading: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-body:    'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono:    'Outfit', monospace;
+
+  /* Shadows — flat/minimal for worksheet feel */
+  --shadow-soft:  0 1px 4px rgba(0, 0, 0, 0.06);
+  --shadow-hover: 0 2px 8px rgba(0, 0, 0, 0.10);
+
+  /* Border radius — nearly square for spreadsheet feel */
+  --radius-lg: 3px;
+  --radius-md: 2px;
+  --radius-sm: 2px;
+
+  /* Spacing */
+  --space-xs:  0.25rem;
+  --space-sm:  0.5rem;
+  --space-md:  1rem;
+  --space-lg:  1.5rem;
+  --space-xl:  2rem;
+  --space-2xl: 3rem;
+
+  /* Transitions */
+  --transition-fast:   0.12s ease;
+  --transition-normal: 0.2s ease;
+}
+
+/* Modern CSS Reset */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-size: 16px;
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-weight: 400;
+  line-height: 1.55;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: var(--bg-primary); }
+::-webkit-scrollbar-thumb { background: var(--border-card); border-radius: 2px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text-secondary); }

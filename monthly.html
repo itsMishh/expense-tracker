@@ -8,7 +8,7 @@
   <meta http-equiv="Content-Security-Policy"
     content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com;">
 
-  <title>Monthly — Expense Tracker</title>
+  <title>Monthly — Misha's Expense Tracker</title>
 
   <link rel="stylesheet" href="styles/globals.css">
   <link rel="stylesheet" href="styles/layout.css">
@@ -25,29 +25,30 @@
   <header role="banner">
     <nav class="nav" aria-label="Main navigation">
       <div class="nav__brand">
-        <span class="nav__logo" aria-hidden="true">💰</span>
-        <span class="nav__title">Expense Tracker</span>
+        <svg class="nav__logo" width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="14" cy="14" r="11"></circle>
+          <path d="M14 8v12M17 11h-4.5a2.5 2.5 0 0 0 0 5h3a2.5 2.5 0 0 1 0 5H10"></path>
+        </svg>
+        <span class="nav__title">Misha's Expense Tracker</span>
       </div>
 
       <ul class="nav__links" role="list">
-        <li><a href="index.html"   class="nav__link">Dashboard</a></li>
-        <li><a href="daily.html"   class="nav__link">Daily</a></li>
-        <li><a href="weekly.html"  class="nav__link">Weekly</a></li>
-        <li><a href="monthly.html" class="nav__link nav__link--active" aria-current="page">Monthly</a></li>
-        <li><a href="budget.html"  class="nav__link">Budget</a></li>
+        <li><a href="index.html"    class="nav__link nav__link--active" aria-current="page">Home</a></li>
+        <li><a href="expenses.html" class="nav__link">Expenses</a></li>
+        <li><a href="earnings.html" class="nav__link">Earnings</a></li>
+        <li><a href="budget.html"   class="nav__link">Budget</a></li>
       </ul>
-
-      <div class="nav__actions">
-        <button id="btn-currency-toggle" class="btn btn--ghost btn--sm" type="button"
-          aria-label="Toggle currency" aria-pressed="false">CAD</button>
-      </div>
     </nav>
   </header>
 
   <main id="main-content" tabindex="-1">
 
     <div class="page-header">
-      <h1 class="page-title">Monthly</h1>
+      <div class="page-header__top">
+        <h1 class="page-title">Monthly</h1>
+        <button id="btn-currency-toggle" class="btn btn--currency" type="button"
+          aria-label="Toggle currency between CAD and USD" aria-pressed="false">CAD</button>
+      </div>
       <p class="page-subtitle" id="current-period" aria-live="polite"></p>
     </div>
 
@@ -158,8 +159,40 @@
 
   </main>
 
+  <!-- ── Contact Section ────────────────────────────────── -->
+  <section id="contact-section" class="contact-section" aria-labelledby="contact-heading">
+    <div class="contact-card">
+      <h2 id="contact-heading" class="contact-title">Get in Touch</h2>
+      <p class="contact-desc">Have a question or feedback? Send Misha a message directly.</p>
+      <form id="contact-form" class="contact-form">
+        <div class="form-group">
+          <label for="contact-name">Name</label>
+          <input type="text" id="contact-name" class="entry-input" placeholder="Your Name" required>
+        </div>
+        <div class="form-group">
+          <label for="contact-email">Email</label>
+          <input type="email" id="contact-email" class="entry-input" placeholder="you@example.com" required>
+        </div>
+        <div class="form-group">
+          <label for="contact-message">Message</label>
+          <textarea id="contact-message" class="entry-input" rows="3" placeholder="How can we help?" required></textarea>
+        </div>
+        <button type="submit" class="btn btn--add" style="font-size: 0.95rem; padding: 0.6rem 1.2rem; width: 100%;">Send Message</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ── Footer ────────────────────────────────────────── -->
   <footer class="footer" role="contentinfo">
-    <p class="footer__text">All data stored locally on your device.</p>
+    <div class="footer__content">
+      <p class="footer__text">© 2026 Misha's Expense Tracker. All rights reserved.</p>
+      <div class="footer__links">
+        <a href="#contact-section" class="footer__link">Support</a>
+        <a href="#" class="footer__link" id="btn-privacy-policy">Privacy Policy</a>
+        <a href="#" class="footer__link" id="btn-terms">Terms of Service</a>
+      </div>
+      <p class="footer__security">🔒 Secured with local sandboxed storage. No data ever leaves your device.</p>
+    </div>
   </footer>
 
 </body>

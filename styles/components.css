@@ -1,6 +1,545 @@
-/* ============================================================
-   COMPONENTS — Table, Cards, Forms, Toasts
-   Generated after HTML is complete.
-   ============================================================ */
+/* ── Summary Cards — Spreadsheet Panel Style ───────────── */
+.card {
+  background-color: var(--bg-card);
+  border-right: 1px solid var(--border-strong);
+  padding: var(--space-lg) var(--space-lg);
+  transition: background-color var(--transition-fast);
+}
 
-/* TODO: Excel-style table, overview cards, form inputs, toast notifications */
+.card:last-child {
+  border-right: none;
+}
+
+.card:hover {
+  background-color: var(--bg-row-alt);
+}
+
+.card__label {
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--text-secondary);
+  margin-bottom: var(--space-sm);
+}
+
+.card__value {
+  font-family: var(--font-heading);
+  font-size: 2.1rem;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--text-primary);
+}
+
+.card__value--sm {
+  font-family: var(--font-body);
+  font-size: 1.15rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.card__sub {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  margin-top: var(--space-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* Card panel header bands — reference-style colored tops */
+.card--balance  { border-top: 3px solid var(--border-strong); }
+.card--income   { border-top: 3px solid var(--color-income); }
+.card--expense  { border-top: 3px solid var(--color-expense); }
+
+.card--income  .card__value { color: var(--color-income); }
+.card--expense .card__value { color: var(--color-expense); }
+
+.card__value.value--negative { color: var(--color-expense); }
+
+/* ── Buttons ───────────────────────────────────────────── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 0.4rem 0.85rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-card);
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  letter-spacing: 0.02em;
+}
+
+.btn:hover {
+  background-color: var(--bg-row-alt);
+  border-color: var(--border-strong);
+}
+
+.btn--sm {
+  font-size: 0.75rem;
+  padding: 0.2rem 0.55rem;
+}
+
+.btn--ghost {
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--text-secondary);
+}
+
+.btn--ghost:hover {
+  background-color: rgba(28, 25, 23, 0.05);
+  color: var(--text-primary);
+  border-color: transparent;
+}
+
+.btn--add {
+  background-color: var(--text-primary);
+  color: var(--bg-card);
+  border-color: var(--text-primary);
+  font-size: 1rem;
+  border-radius: var(--radius-sm);
+  padding: 0.3rem 0.7rem;
+}
+
+.btn--add:hover {
+  background-color: #2d2b28;
+  border-color: #2d2b28;
+}
+
+.btn--delete {
+  font-size: 0.8rem;
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--text-muted);
+  width: 24px;
+  height: 24px;
+  border-radius: 2px;
+  padding: 0;
+}
+
+.btn--delete:hover {
+  background-color: var(--color-expense-light);
+  color: var(--color-expense);
+  border-color: transparent;
+}
+
+/* ── Table — Excel Ledger Style ────────────────────────── */
+.table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border-strong);
+  border-top: none;
+  background-color: var(--bg-card);
+  margin-bottom: var(--space-xl);
+}
+
+.expense-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.expense-table th {
+  background-color: transparent;
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-secondary);
+  padding: 0.55rem var(--space-md);
+  border-bottom: 2px solid var(--border-strong);
+  border-right: 1px solid var(--border-grid);
+  white-space: nowrap;
+}
+
+.expense-table th:last-child {
+  border-right: none;
+}
+
+.expense-table td {
+  padding: 0.55rem var(--space-md);
+  border-bottom: 1px solid var(--border-grid);
+  border-right: 1px solid var(--border-grid);
+  font-size: 0.875rem;
+  color: var(--text-primary);
+  vertical-align: middle;
+}
+
+.expense-table td:last-child {
+  border-right: none;
+}
+
+/* Alternating row backgrounds — classic spreadsheet */
+.tx-row:nth-child(even) {
+  background-color: var(--bg-row-alt);
+}
+
+.tx-row:hover {
+  background-color: #eef4f8;
+}
+
+.tx-row--income .col-amount {
+  font-weight: 600;
+  color: var(--color-income);
+}
+
+.tx-row--expense .col-amount {
+  font-weight: 500;
+  color: var(--color-expense);
+}
+
+/* ── Table Column Widths ───────────────────────────────── */
+.col-desc     { width: 32%; }
+.col-amount   { width: 14%; font-weight: 500; text-align: right; }
+.expense-table th.col-amount { text-align: right; }
+.col-type     { width: 12%; }
+.col-category { width: 18%; }
+.col-date     { width: 15%; color: var(--text-secondary); font-size: 0.82rem; }
+.col-actions  { width: 4%;  text-align: center; }
+
+/* ── Entry Row (spreadsheet inline input) ──────────────── */
+tfoot {
+  background-color: #f0f4f0;
+  border-top: 2px dashed var(--border-strong);
+}
+
+.entry-row td {
+  padding: 0.4rem var(--space-md);
+  border-bottom: none;
+  border-right: 1px solid var(--border-grid);
+}
+
+.entry-row td:last-child {
+  border-right: none;
+}
+
+.entry-input,
+.entry-select {
+  width: 100%;
+  padding: 0.25rem 0.3rem;
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  color: var(--text-primary);
+  background-color: #fffffe;
+  border: 1px solid var(--border-card);
+  border-radius: 0;
+  outline: none;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.entry-input--amount { text-align: right; }
+
+.entry-input:focus,
+.entry-select:focus {
+  border-color: var(--border-strong);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  background-color: #fffff8;
+}
+
+select.entry-select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%236b6560' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'></polyline></svg>");
+  background-repeat: no-repeat;
+  background-position: right 4px center;
+  background-size: 11px;
+  padding-right: 18px;
+}
+
+/* ── Badge Tags ────────────────────────────────────────── */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 0.1rem 0.45rem;
+  border-radius: 2px;
+}
+
+.badge--income {
+  background-color: var(--color-income-light);
+  color: var(--color-income);
+}
+
+.badge--expense {
+  background-color: var(--color-expense-light);
+  color: var(--color-expense);
+}
+
+/* ── Undo Toast ────────────────────────────────────────── */
+.toast {
+  position: fixed;
+  bottom: var(--space-xl);
+  right: var(--space-xl);
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  background-color: var(--text-primary);
+  color: var(--bg-card);
+  padding: 0.65rem var(--space-lg);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+  transform: translateY(0);
+  opacity: 1;
+  transition: transform var(--transition-normal), opacity var(--transition-normal);
+}
+
+.toast--hidden {
+  transform: translateY(100px);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.toast__message {
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.toast .btn--ghost {
+  color: var(--bg-card);
+  border-color: rgba(255,255,255,0.25);
+  font-weight: 600;
+}
+
+.toast .btn--ghost:hover {
+  background-color: rgba(255,255,255,0.12);
+}
+
+/* ── Error Row ─────────────────────────────────────────── */
+.entry-error-row td {
+  padding: var(--space-xs) var(--space-md) var(--space-sm);
+  background-color: var(--color-expense-light);
+}
+
+.entry-error-row--hidden { display: none; }
+
+.entry-error {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--color-expense);
+}
+
+/* ── Period Filter Tabs ────────────────────────────────── */
+.filter-bar {
+  display: inline-flex;
+  gap: 0;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  border-radius: 0;
+  padding: 0;
+  margin-bottom: var(--space-xl);
+}
+
+.filter-tab {
+  font-family: var(--font-body);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  background-color: transparent;
+  border: none;
+  border-right: 1px solid var(--border-grid);
+  padding: 0.45rem 1.1rem;
+  cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+  white-space: nowrap;
+}
+
+.filter-tab:last-child { border-right: none; }
+
+.filter-tab:hover {
+  background-color: var(--bg-row-alt);
+  color: var(--text-primary);
+}
+
+.filter-tab--active {
+  background-color: var(--panel-transactions);
+  color: var(--text-primary);
+}
+
+.filter-tab--active:hover {
+  background-color: var(--panel-transactions);
+}
+
+/* ── Budget Pulse Bars ─────────────────────────────────── */
+.pulse-bar {
+  width: 100%;
+  height: 6px;
+  background-color: var(--border-grid);
+  border-radius: 0;
+  overflow: hidden;
+}
+
+.pulse-bar__fill {
+  height: 100%;
+  border-radius: 0;
+  transition: width var(--transition-normal);
+}
+
+.pulse-bar__fill--ok      { background-color: var(--color-income); }
+.pulse-bar__fill--warning { background-color: var(--color-savings); }
+.pulse-bar__fill--over    { background-color: var(--color-expense); }
+
+/* ── Optional Label ────────────────────────────────────── */
+.optional-label {
+  font-size: 0.6rem;
+  text-transform: lowercase;
+  color: var(--text-muted);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+/* ── Responsive table ──────────────────────────────────── */
+@media (max-width: 600px) {
+  /* Hide the headers because the columns stack vertically */
+  .expense-table thead {
+    display: none;
+  }
+  
+  .expense-table, 
+  .expense-table tbody, 
+  .expense-table tfoot, 
+  .expense-table tr, 
+  .expense-table td {
+    display: block;
+    width: 100%;
+  }
+
+  /* Style each transaction row as a distinct stacked panel */
+  .tx-row {
+    border-bottom: 2px solid var(--border-strong);
+    padding: var(--space-sm) var(--space-md);
+    background-color: var(--bg-card);
+  }
+
+  .tx-row:nth-child(even) {
+    background-color: var(--bg-row-alt);
+  }
+
+  .tx-row td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.35rem 0;
+    border-right: none;
+    border-bottom: 1px solid var(--border-grid);
+    font-size: 0.85rem;
+  }
+
+  .tx-row td:last-child {
+    border-bottom: none;
+  }
+
+  /* Insert labels dynamically on the left */
+  .tx-row td[data-label]::before {
+    content: attr(data-label);
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    letter-spacing: 0.08em;
+  }
+
+  /* Action/Delete Column layout */
+  .tx-row td.col-actions {
+    justify-content: flex-end;
+    padding-top: var(--space-xs);
+  }
+
+  /* Align amounts nicely */
+  .tx-row td.col-amount {
+    text-align: right;
+    font-weight: 600;
+  }
+
+  /* Stacked input form for new entry row */
+  .entry-row {
+    display: block;
+    padding: var(--space-md);
+    background-color: #f0f4f0 !important;
+    border-top: 2px dashed var(--border-strong);
+  }
+
+  .entry-row td {
+    display: block;
+    width: 100%;
+    padding: 0.4rem 0;
+    border: none;
+  }
+
+  /* Add visual label above each input field on mobile */
+  .entry-row td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    letter-spacing: 0.08em;
+    margin-bottom: 0.25rem;
+  }
+
+  /* Center actions in the entry block */
+  .entry-row td.col-actions {
+    display: flex;
+    justify-content: stretch;
+    padding-top: var(--space-sm);
+  }
+
+  .entry-row td.col-actions .btn--add {
+    width: 100%;
+    padding: 0.55rem;
+    font-size: 0.9rem;
+  }
+
+  /* Error row full width */
+  .entry-error-row td {
+    display: block;
+    width: 100%;
+    border: none;
+    padding: var(--space-sm) var(--space-md);
+  }
+
+  /* Card grid styling tweak on mobile */
+  .cards {
+    grid-template-columns: 1fr;
+    border-bottom: none;
+  }
+
+  .card {
+    border-right: none;
+    border-bottom: 1px solid var(--border-strong);
+  }
+
+  .card:last-child {
+    border-bottom: none;
+  }
+}
+
+/* Tablet layout adjustments */
+@media (min-width: 601px) and (max-width: 768px) {
+  .col-desc     { width: 30%; }
+  .col-amount   { width: 20%; }
+  .col-type     { width: 15%; }
+  .col-category { width: 20%; }
+
+  .col-date,
+  .expense-table th.col-date,
+  .expense-table td.col-date,
+  .entry-row td.col-date { display: none; }
+}
+
+textarea.entry-input {
+  resize: vertical;
+  min-height: 70px;
+  line-height: 1.5;
+  border-radius: 0;
+}

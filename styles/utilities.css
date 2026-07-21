@@ -1,6 +1,95 @@
-/* ============================================================
-   UTILITIES — Helper Classes, Focus Rings, Spacing
-   Generated after HTML is complete.
-   ============================================================ */
+/* Screen reader only helper for semantic layout accessibility */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
 
-/* TODO: Accessibility focus rings, spacing helpers, color utilities */
+/* Keyboard Skip-to-Content Link */
+.skip-link {
+  position: absolute;
+  top: -100px;
+  left: var(--space-md);
+  background-color: var(--text-primary);
+  color: var(--bg-primary);
+  padding: var(--space-sm) var(--space-md);
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  z-index: 999;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.9rem;
+  transition: top var(--transition-fast) ease;
+}
+
+.skip-link:focus {
+  top: 0;
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* Accessibility Focus Outline style */
+:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 4px;
+}
+
+/* Specific button/input active outline states */
+.btn:focus-visible,
+.entry-input:focus-visible,
+.entry-select:focus-visible {
+  outline: none; /* Handled by box-shadow / border-color inside components.css */
+}
+
+/* Empty States */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-2xl) var(--space-lg);
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-top: none;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  text-align: center;
+}
+
+.empty-state--hidden {
+  display: none;
+}
+
+.empty-state__text {
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  margin-bottom: var(--space-xs);
+}
+
+.empty-state__hint {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  opacity: 0.8;
+}
+
+/* Common display states */
+.d-none {
+  display: none !important;
+}
+
+/* Extra accessibility contrast support for systems requesting high-contrast */
+@media (prefers-contrast: high) {
+  :root {
+    --text-secondary: #4c4541;
+    --border-card: #8c8581;
+  }
+  
+  .card, .table-wrapper {
+    border-width: 2px;
+  }
+}

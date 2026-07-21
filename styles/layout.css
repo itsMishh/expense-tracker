@@ -1,6 +1,315 @@
-/* ============================================================
-   LAYOUT — Page Grid, Navbar, Main Areas
-   Generated after HTML is complete.
-   ============================================================ */
+/* ── Sticky Header Navigation ─────────────────────────── */
+header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background-color: var(--bg-card);
+  border-bottom: 2px solid var(--border-strong);
+}
 
-/* TODO: Implement grid layout, navbar, page regions */
+.nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0.65rem var(--space-lg);
+}
+
+.nav__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.nav__logo {
+  display: block;
+  width: 20px;
+  height: 20px;
+  color: var(--text-primary);
+}
+
+.nav__title {
+  font-family: var(--font-heading);
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  letter-spacing: 0.01em;
+}
+
+/* Nav links — clean tab strip style */
+.nav__links {
+  display: flex;
+  gap: 0;
+  list-style: none;
+  border-left: 1px solid var(--border-grid);
+}
+
+.nav__link {
+  display: block;
+  text-decoration: none;
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  padding: 0.5rem 1.1rem;
+  border-right: 1px solid var(--border-grid);
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.nav__link:hover {
+  background-color: var(--bg-row-alt);
+  color: var(--text-primary);
+}
+
+.nav__link--active {
+  background-color: var(--panel-transactions);
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.nav__actions {
+  display: flex;
+  align-items: center;
+}
+
+/* ── Main Area ─────────────────────────────────────────── */
+main {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: var(--space-xl) var(--space-lg);
+  outline: none;
+}
+
+/* Page header — worksheet title style */
+.page-header {
+  margin-bottom: var(--space-xl);
+  padding-bottom: var(--space-md);
+  border-bottom: 2px solid var(--border-strong);
+}
+
+.page-header__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-md);
+  margin-bottom: 0.2rem;
+}
+
+.page-title {
+  font-family: var(--font-heading);
+  font-size: 2.4rem;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}
+
+.page-subtitle {
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+/* ── Summary Cards Grid ────────────────────────────────── */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0;
+  margin-bottom: var(--space-xl);
+  border: 1px solid var(--border-strong);
+  list-style: none;
+}
+
+/* ── Section Header ────────────────────────────────────── */
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.5rem var(--space-md);
+  background-color: var(--panel-transactions);
+  border: 1px solid var(--border-strong);
+  border-bottom: none;
+  margin-bottom: 0;
+}
+
+.section-header h2 {
+  font-family: var(--font-body);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-primary);
+}
+
+.section-sub {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+/* ── Currency Toggle Button ────────────────────────────── */
+.btn--currency {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-family: var(--font-body);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  background-color: transparent;
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-sm);
+  padding: 0.25rem 0.65rem;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.btn--currency::before {
+  content: '⇄';
+  font-size: 0.7rem;
+}
+
+.btn--currency:hover {
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+  background-color: var(--bg-row-alt);
+}
+
+/* ── Contact Section ───────────────────────────────────── */
+.contact-section {
+  max-width: 560px;
+  margin: var(--space-2xl) auto;
+  padding: 0 var(--space-lg);
+}
+
+.contact-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  padding: var(--space-xl);
+}
+
+.contact-title {
+  font-family: var(--font-heading);
+  font-size: 1.4rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: var(--space-xs);
+  text-align: center;
+}
+
+.contact-desc {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  text-align: center;
+  margin-bottom: var(--space-lg);
+}
+
+.contact-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.form-group label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+}
+
+/* ── Footer ────────────────────────────────────────────── */
+.footer {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: var(--space-xl) var(--space-lg);
+  border-top: 2px solid var(--border-strong);
+}
+
+.footer__content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-sm);
+  text-align: center;
+}
+
+.footer__text {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.footer__links {
+  display: flex;
+  gap: var(--space-lg);
+}
+
+.footer__link {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  text-decoration: none;
+  transition: color var(--transition-fast);
+}
+
+.footer__link:hover { color: var(--text-primary); }
+
+.footer__security {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+/* ── Responsive ────────────────────────────────────────── */
+@media (max-width: 768px) {
+  .nav {
+    flex-wrap: wrap;
+    gap: 0;
+    padding: 0.5rem var(--space-md);
+  }
+
+  .nav__links {
+    width: 100%;
+    border-left: none;
+    border-top: 1px solid var(--border-grid);
+    margin-top: 0.4rem;
+  }
+
+  .nav__link {
+    flex: 1;
+    text-align: center;
+    border-right: 1px solid var(--border-grid);
+    font-size: 0.7rem;
+    padding: 0.4rem 0.5rem;
+  }
+
+  main {
+    padding: var(--space-lg) var(--space-md);
+  }
+
+  .page-title {
+    font-size: 1.9rem;
+  }
+
+  .cards {
+    grid-template-columns: 1fr;
+  }
+
+  .section-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-xs);
+  }
+}
