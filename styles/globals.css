@@ -11,22 +11,22 @@
   --border-grid:    #f5f5f4;
   --border-strong:  #a8a29e;
 
-  /* Text - Midnight Indigo primary base */
-  --text-primary:   #1e1b4b;
-  --text-secondary: #4338ca;
-  --text-muted:     #78716c;
+  /* Text - Dark Slate primary base */
+  --text-primary:   #0f172a;
+  --text-secondary: #475569;
+  --text-muted:     #64748b;
 
   /* Pastel panel header bands — matching the reference */
-  --panel-overview:     #e0e7ff;   /* soft indigo */
-  --panel-transactions: #dbeafe;   /* soft blue */
-  --panel-breakdown:    #f3e8ff;   /* soft purple */
+  --panel-overview:     #f1f5f9;   /* soft slate */
+  --panel-transactions: #f8fafc;   /* soft white-slate */
+  --panel-breakdown:    #f1f5f9;   /* soft slate */
   --panel-earnings:     #d1fae5;   /* soft matcha green */
 
   /* Semantic data colors */
   --color-income:        #10b981;  /* Fresh Matcha */
   --color-expense:       #ef4444;  /* Rose Red */
   --color-savings:       #f59e0b;  /* Bright Mango */
-  --color-accent:        #4f46e5;  /* Midnight Indigo */
+  --color-accent:        #334155;  /* Neutral Charcoal Accent */
 
   --color-income-light:  #ecfdf5;
   --color-expense-light: #fff5f5;
@@ -36,6 +36,7 @@
   --bg-input:            #ffffff;
   --bg-input-focus:      #fffff8;
   --bg-tfoot:            #f0f4f0;
+  --bg-row-hover:        #f1f5f9;
 
   /* Fonts */
   --font-heading: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -78,15 +79,15 @@
   --text-secondary: #94a3b8;
   --text-muted:     #64748b;
 
-  --panel-overview:     rgba(99, 102, 241, 0.18);
-  --panel-transactions: rgba(59, 130, 246, 0.15);
-  --panel-breakdown:    rgba(139, 92, 246, 0.15);
+  --panel-overview:     rgba(148, 163, 184, 0.15);
+  --panel-transactions: rgba(148, 163, 184, 0.12);
+  --panel-breakdown:    rgba(148, 163, 184, 0.12);
   --panel-earnings:     rgba(52, 211, 153, 0.15);
 
   --color-income:        #34d399;  /* Softer Mint Green */
   --color-expense:       #f87171;  /* Softer Coral Red */
   --color-savings:       #fbbf24;  /* Softer Amber Gold */
-  --color-accent:        #6366f1;
+  --color-accent:        #94a3b8;
 
   --color-income-light:  rgba(52, 211, 153, 0.08);
   --color-expense-light: rgba(248, 113, 113, 0.08);
@@ -96,6 +97,7 @@
   --bg-input:            #1e293b;  /* Slate 800 */
   --bg-input-focus:      #172033;  /* Deep Navy */
   --bg-tfoot:            #172033;  /* Deep Navy tfoot background */
+  --bg-row-hover:        rgba(255, 255, 255, 0.05);
 
   --shadow-soft:  0 2px 4px rgba(0, 0, 0, 0.25);
   --shadow-hover: 0 4px 12px rgba(0, 0, 0, 0.45);

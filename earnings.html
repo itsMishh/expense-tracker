@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="View and manage all your income and earnings. Filter by day, week, or month.">
   <meta http-equiv="Content-Security-Policy"
-    content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com;">
+    content="default-src 'self'; script-src 'self' 'sha256-vvt4KWwuNr51XfE5m+hzeNEGhiOfZzG97ccfqGsPwvE='; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:;">
   <script src="dist/shared/theme-init.js"></script>
 
   <title>Earnings — Mishamath</title>
@@ -37,7 +37,7 @@
             <circle cx="540" cy="250" r="26" fill="currentColor" stroke="none"></circle>
           </g>
         </svg>
-        <span class="nav__title" style="font-weight:800; letter-spacing:-0.02em;">Mishamath</span>
+        <span class="nav__title">Mishamath</span>
       </div>
 
       <!-- Theme toggle button -->
@@ -177,15 +177,10 @@
                 <label for="input-category" class="sr-only">Category (optional)</label>
                 <select id="input-category" class="entry-select">
                   <option value="">— none —</option>
-                  <option value="Food">Food</option>
-                  <option value="Transport">Transport</option>
-                  <option value="Housing">Housing</option>
-                  <option value="Health">Health</option>
-                  <option value="Entertainment">Entertainment</option>
-                  <option value="Education">Education</option>
-                  <option value="Clothing">Clothing</option>
-                  <option value="Utilities">Utilities</option>
-                  <option value="Savings">Savings</option>
+                  <option value="Salary">Salary</option>
+                  <option value="Freelance">Freelance</option>
+                  <option value="Investments">Investments</option>
+                  <option value="Gifts">Gifts</option>
                   <option value="Other">Other</option>
                 </select>
               </td>
@@ -243,7 +238,7 @@
           <label for="contact-message">Message</label>
           <textarea id="contact-message" class="entry-input" rows="3" placeholder="How can we help?" required></textarea>
         </div>
-        <button type="submit" class="btn btn--add" style="font-size: 0.95rem; padding: 0.6rem 1.2rem; width: 100%;">Send Message</button>
+        <button type="submit" class="btn btn--add btn--submit">Send Message</button>
       </form>
     </div>
   </section>

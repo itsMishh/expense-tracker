@@ -5,10 +5,23 @@ export const STORAGE_KEYS = {
   AUTH_SESSION: 'ec_auth_session',
 } as const;
 
-export const CATEGORIES = [
+export const EXPENSE_CATEGORIES = [
   'Food', 'Transport', 'Housing', 'Health',
   'Entertainment', 'Education', 'Clothing',
   'Utilities', 'Savings', 'Other',
+] as const;
+
+export const INCOME_CATEGORIES = [
+  'Salary', 'Freelance', 'Investments', 'Gifts',
+  'Other',
+] as const;
+
+export const CATEGORIES = [
+  'Food', 'Transport', 'Housing', 'Health',
+  'Entertainment', 'Education', 'Clothing',
+  'Utilities', 'Savings',
+  'Salary', 'Freelance', 'Investments', 'Gifts',
+  'Other',
 ] as const;
 
 export type Category = typeof CATEGORIES[number];

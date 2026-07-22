@@ -47,3 +47,14 @@ export function restore(tx: Transaction): boolean {
   all.push(tx);
   return save(all);
 }
+
+export function update(id: string, data: Partial<NewTransaction>): Transaction | null {
+  const all = load();
+  const idx = all.findIndex(t => t.id === id);
+  if (idx === -1) return null;
+  const updated = { ...all[idx], ...data } as Transaction;
+  all[idx] = updated;
+  save(all);
+  return updated;
+}
+

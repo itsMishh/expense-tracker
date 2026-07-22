@@ -35,6 +35,12 @@
   opacity: 0.85;
 }
 
+.card__icon--savings { color: var(--color-savings); }
+.card__icon--income  { color: var(--color-income); }
+.card__icon--expense { color: var(--color-expense); }
+.card__icon--accent  { color: var(--color-accent); }
+.card__icon--secondary { color: var(--text-secondary); }
+
 .card__value {
   font-family: var(--font-heading);
   font-size: 2.1rem;
@@ -123,6 +129,12 @@
   opacity: 0.95;
 }
 
+.btn--submit {
+  font-size: 0.95rem;
+  padding: 0.6rem 1.2rem;
+  width: 100%;
+}
+
 .btn--delete {
   font-size: 0.8rem;
   border-color: transparent;
@@ -132,6 +144,9 @@
   height: 24px;
   border-radius: 2px;
   padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .btn--delete:hover {
@@ -139,6 +154,67 @@
   color: var(--color-expense);
   border-color: transparent;
 }
+
+.btn--edit {
+  font-size: 0.8rem;
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--text-secondary);
+  width: 24px;
+  height: 24px;
+  border-radius: 2px;
+  padding: 0;
+  margin-right: 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn--edit:hover {
+  background-color: var(--bg-input-focus);
+  color: var(--color-accent);
+  border-color: transparent;
+}
+
+.btn--save {
+  font-size: 0.8rem;
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--color-income);
+  width: 24px;
+  height: 24px;
+  border-radius: 2px;
+  padding: 0;
+  margin-right: 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn--save:hover {
+  background-color: var(--color-income-light);
+  border-color: transparent;
+}
+
+.btn--cancel {
+  font-size: 0.8rem;
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--color-expense);
+  width: 24px;
+  height: 24px;
+  border-radius: 2px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn--cancel:hover {
+  background-color: var(--color-expense-light);
+  border-color: transparent;
+}
+
 
 /* ── Table — Excel Ledger Style ────────────────────────── */
 .table-wrapper {
@@ -192,7 +268,7 @@
 }
 
 .tx-row:hover {
-  background-color: #eef4f8;
+  background-color: var(--bg-row-hover);
 }
 
 .tx-row--income .col-amount {
@@ -206,13 +282,13 @@
 }
 
 /* ── Table Column Widths ───────────────────────────────── */
-.col-desc     { width: 32%; }
+.col-desc     { width: 28%; }
 .col-amount   { width: 14%; font-weight: 500; text-align: right; }
 .expense-table th.col-amount { text-align: right; }
 .col-type     { width: 12%; }
 .col-category { width: 18%; }
 .col-date     { width: 15%; color: var(--text-secondary); font-size: 0.82rem; }
-.col-actions  { width: 4%;  text-align: center; }
+.col-actions  { width: 8%;  text-align: center; white-space: nowrap; }
 
 /* ── Entry Row (spreadsheet inline input) ──────────────── */
 tfoot {
