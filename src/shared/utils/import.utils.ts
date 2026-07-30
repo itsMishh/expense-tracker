@@ -1,5 +1,10 @@
 // Excel import — reads the same shape produced by export.utils.ts
 // (Description, Amount, Type, Category, Date), wrapped around the vendored SheetJS build.
+// User-supplied files are unpredictable (header casing/naming, currency symbols, date
+// formats, extra whitespace) so parsing here is deliberately tolerant of variation —
+// except where being tolerant would mean silently guessing at ambiguous data (e.g. a
+// year-less date, or a slash-date that could be MM/DD or DD/MM). Those cases are
+// surfaced to the caller instead of guessed at; see ambiguousDates/needsFormat below.
 import type { NewTransaction, TransactionType } from '../../core/types/index.js';
 
 declare const XLSX: {
@@ -25,15 +30,64 @@ export interface ImportResult {
    *  `errors`: the caller should ask the user which year to apply, then re-call
    *  parseTransactionsFile with `yearForShortDates` set. */
   ambiguousDates: ImportRowError[];
+  /** Rows with a numeric slash/dash date where both parts are <=12 (e.g. "03/04/2026"),
+   *  so it's genuinely ambiguous whether that's MM/DD or DD/MM. Caller should ask the
+   *  user once and re-call parseTransactionsFile with `dateOrder` set. */
+  ambiguousDateOrder: ImportRowError[];
 }
 
 const SHORT_MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+export type DateOrder = 'MDY' | 'DMY';
+
+// Column headers are matched case/whitespace/punctuation-insensitively against this
+// alias list, so "amount", "Amt", " AMOUNT " etc. all resolve to the same field.
+const HEADER_ALIASES: Record<'Description' | 'Amount' | 'Type' | 'Category' | 'Date', string[]> = {
+  Description: ['description', 'desc', 'memo', 'note', 'notes', 'details'],
+  Amount: ['amount', 'amt', 'value', 'total'],
+  Type: ['type', 'transactiontype', 'txntype'],
+  Category: ['category', 'cat'],
+  Date: ['date', 'transactiondate', 'txndate', 'when'],
+};
+
+function normalizeHeaderText(h: string): string {
+  return h.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+/** Maps each canonical field name to whatever the file's actual header text was. */
+function buildFieldMap(sampleRow: Record<string, unknown> | undefined): Partial<Record<keyof typeof HEADER_ALIASES, string>> {
+  const map: Partial<Record<keyof typeof HEADER_ALIASES, string>> = {};
+  if (!sampleRow) return map;
+  for (const actualHeader of Object.keys(sampleRow)) {
+    const normalized = normalizeHeaderText(actualHeader);
+    for (const field of Object.keys(HEADER_ALIASES) as (keyof typeof HEADER_ALIASES)[]) {
+      if (!map[field] && HEADER_ALIASES[field].includes(normalized)) {
+        map[field] = actualHeader;
+      }
+    }
+  }
+  return map;
+}
 
 function normalizeType(raw: unknown): TransactionType | null {
   const s = String(raw ?? '').trim().toLowerCase();
   if (s === 'income') return 'income';
   if (s === 'expense') return 'expense';
   return null;
+}
+
+/** Strips currency symbols, thousands separators, and stray whitespace; "(12.34)" (the
+ *  accounting convention for negative) becomes -12.34. Returns NaN if nothing usable. */
+function normalizeAmount(raw: unknown): number {
+  if (typeof raw === 'number') return raw;
+  const original = String(raw ?? '').trim();
+  if (!original) return NaN;
+  const isParenNegative = /^\(.*\)$/.test(original);
+  const stripped = (isParenNegative ? original.slice(1, -1) : original).replace(/[^0-9.\-]/g, '');
+  if (!stripped) return NaN;
+  const n = parseFloat(stripped);
+  if (isNaN(n)) return NaN;
+  return isParenNegative ? -Math.abs(n) : n;
 }
 
 function pad2(n: number): string {
@@ -49,7 +103,7 @@ function excelSerialToISO(serial: number): string {
 
 /** Matches formatDateShort()'s output, e.g. "Jul 28" — month abbreviation + day, no year. */
 function parseShortDate(s: string): { month: number; day: number } | null {
-  const match = /^([A-Za-z]{3})\s+(\d{1,2})$/.exec(s);
+  const match = /^([A-Za-z]{3})\.?\s+(\d{1,2})$/.exec(s);
   if (!match) return null;
   const monthIndex = SHORT_MONTHS.indexOf(match[1].toLowerCase());
   const day = parseInt(match[2], 10);
@@ -57,12 +111,48 @@ function parseShortDate(s: string): { month: number; day: number } | null {
   return { month: monthIndex, day };
 }
 
+/** "Jul 28, 2026" / "Jul 28 2026" / "28 Jul 2026" / "28 Jul, 2026" — spelled-out month
+ *  makes these unambiguous regardless of which side the day is on. */
+function parseFullTextDate(s: string): { year: number; month: number; day: number } | null {
+  let match = /^([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})$/.exec(s);
+  if (match) {
+    const monthIndex = SHORT_MONTHS.indexOf(match[1].slice(0, 3).toLowerCase());
+    const day = parseInt(match[2], 10);
+    const year = parseInt(match[3], 10);
+    if (monthIndex !== -1 && day >= 1 && day <= 31) return { year, month: monthIndex, day };
+    return null;
+  }
+  match = /^(\d{1,2})\s+([A-Za-z]{3,9})\.?,?\s+(\d{4})$/.exec(s);
+  if (match) {
+    const day = parseInt(match[1], 10);
+    const monthIndex = SHORT_MONTHS.indexOf(match[2].slice(0, 3).toLowerCase());
+    const year = parseInt(match[3], 10);
+    if (monthIndex !== -1 && day >= 1 && day <= 31) return { year, month: monthIndex, day };
+    return null;
+  }
+  return null;
+}
+
+/** "03/04/2026" or "03-04-2026" — two numeric parts (1-31) + a 4-digit year. Resolves
+ *  automatically whenever only one reading is possible (either part > 12); otherwise
+ *  the caller needs to say which order the file uses. */
+function parseNumericDate(s: string): { year: number; a: number; b: number } | null {
+  const match = /^(\d{1,2})[/\-](\d{1,2})[/\-](\d{4})$/.exec(s);
+  if (!match) return null;
+  const a = parseInt(match[1], 10);
+  const b = parseInt(match[2], 10);
+  const year = parseInt(match[3], 10);
+  if (a < 1 || a > 31 || b < 1 || b > 31) return null;
+  return { year, a, b };
+}
+
 type DateResult =
   | { kind: 'ok'; date: string }
   | { kind: 'needsYear' }
+  | { kind: 'needsDateOrder' }
   | { kind: 'invalid' };
 
-function normalizeDate(raw: unknown, yearForShortDates?: number): DateResult {
+function normalizeDate(raw: unknown, yearForShortDates?: number, dateOrder?: DateOrder): DateResult {
   if (raw instanceof Date) {
     return { kind: 'ok', date: `${raw.getFullYear()}-${pad2(raw.getMonth() + 1)}-${pad2(raw.getDate())}` };
   }
@@ -70,7 +160,10 @@ function normalizeDate(raw: unknown, yearForShortDates?: number): DateResult {
     return { kind: 'ok', date: excelSerialToISO(raw) };
   }
   const s = String(raw ?? '').trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return { kind: 'ok', date: s };
+
+  // ISO, optionally with a time component ("2026-07-28T00:00:00", "2026-07-28 14:30").
+  const isoMatch = /^(\d{4}-\d{2}-\d{2})(?:[T ].*)?$/.exec(s);
+  if (isoMatch) return { kind: 'ok', date: isoMatch[1] };
 
   const shortDate = parseShortDate(s);
   if (shortDate) {
@@ -78,9 +171,23 @@ function normalizeDate(raw: unknown, yearForShortDates?: number): DateResult {
     return { kind: 'ok', date: `${yearForShortDates}-${pad2(shortDate.month + 1)}-${pad2(shortDate.day)}` };
   }
 
-  // Deliberately no loose fallback parse here: formats like "02/03/2024" are
-  // ambiguous (MM/DD vs DD/MM) and would silently import on the wrong date
-  // depending on the spreadsheet's locale. Reject instead of guessing.
+  const fullText = parseFullTextDate(s);
+  if (fullText) return { kind: 'ok', date: `${fullText.year}-${pad2(fullText.month + 1)}-${pad2(fullText.day)}` };
+
+  const numeric = parseNumericDate(s);
+  if (numeric) {
+    const { year, a, b } = numeric;
+    // Unambiguous whenever only one of the two readings is a valid calendar date.
+    if (a > 12 && b <= 12) return { kind: 'ok', date: `${year}-${pad2(b)}-${pad2(a)}` }; // must be DD/MM
+    if (b > 12 && a <= 12) return { kind: 'ok', date: `${year}-${pad2(a)}-${pad2(b)}` }; // must be MM/DD
+    if (a === b) return { kind: 'ok', date: `${year}-${pad2(a)}-${pad2(b)}` }; // same either way
+    if (a > 12 && b > 12) return { kind: 'invalid' }; // neither reading is a valid date
+    if (!dateOrder) return { kind: 'needsDateOrder' };
+    return dateOrder === 'MDY'
+      ? { kind: 'ok', date: `${year}-${pad2(a)}-${pad2(b)}` }
+      : { kind: 'ok', date: `${year}-${pad2(b)}-${pad2(a)}` };
+  }
+
   return { kind: 'invalid' };
 }
 
@@ -104,6 +211,70 @@ export function promptYearForAmbiguousDates(count: number): number | null {
 }
 
 /**
+ * Prompts once for whether ambiguous numeric dates (e.g. "03/04/2026") are Month/Day
+ * or Day/Month. Returns null if the user cancels or gives an unrecognized answer.
+ */
+export function promptDateOrderForAmbiguousDates(count: number, sample: string): DateOrder | null {
+  const rows = count === 1 ? 'row has' : 'rows have';
+  const input = window.prompt(
+    `${count} ${rows} an ambiguous date like "${sample}" — it could be Month/Day/Year or Day/Month/Year. ` +
+    `Type MDY for Month/Day/Year, or DMY for Day/Month/Year.`,
+    'MDY'
+  );
+  if (input === null) return null;
+  const normalized = input.trim().toUpperCase();
+  if (normalized === 'MDY' || normalized === 'DMY') return normalized;
+  return null;
+}
+
+/**
+ * Given a first-pass parseTransactionsFile() result, prompts (as needed, at most once
+ * each) for a year and/or a date order to resolve ambiguousDates/ambiguousDateOrder
+ * rows, re-parses the same file with those answers applied, and folds anything the
+ * user didn't resolve (cancelled, or gave an unusable answer) into `errors` so callers
+ * only ever have to deal with `valid`/`errors`.
+ */
+export async function resolveAmbiguousImportRows(
+  file: File,
+  first: ImportResult,
+  forcedType?: TransactionType
+): Promise<ImportResult> {
+  if (!first.ambiguousDates.length && !first.ambiguousDateOrder.length) return first;
+
+  let year: number | undefined;
+  let dateOrder: DateOrder | undefined;
+
+  if (first.ambiguousDates.length) {
+    const resolved = promptYearForAmbiguousDates(first.ambiguousDates.length);
+    if (resolved != null) year = resolved;
+  }
+  if (first.ambiguousDateOrder.length) {
+    const sample = first.ambiguousDateOrder[0].message.match(/"([^"]+)"/)?.[1] ?? '';
+    const resolved = promptDateOrderForAmbiguousDates(first.ambiguousDateOrder.length, sample);
+    if (resolved != null) dateOrder = resolved;
+  }
+
+  if (year == null && dateOrder == null) {
+    // Nothing resolved — leave the ambiguous rows skipped, same as a hard error.
+    return { ...first, errors: [...first.errors, ...first.ambiguousDates, ...first.ambiguousDateOrder], ambiguousDates: [], ambiguousDateOrder: [] };
+  }
+
+  const second = await parseTransactionsFile(file, forcedType, year, dateOrder);
+  // Whichever kind wasn't resolved this round (user cancelled just that prompt) still
+  // needs to be skipped rather than silently dropped.
+  return {
+    valid: second.valid,
+    errors: [
+      ...second.errors,
+      ...(year == null ? first.ambiguousDates : []),
+      ...(dateOrder == null ? first.ambiguousDateOrder : []),
+    ],
+    ambiguousDates: [],
+    ambiguousDateOrder: [],
+  };
+}
+
+/**
  * Parses an uploaded .xlsx/.xls file into transaction rows.
  * If `forcedType` is given, every row is imported as that type and the
  * file's Type column is ignored (used on expenses.html/earnings.html,
@@ -112,34 +283,41 @@ export function promptYearForAmbiguousDates(count: number): number | null {
 export async function parseTransactionsFile(
   file: File,
   forcedType?: TransactionType,
-  yearForShortDates?: number
+  yearForShortDates?: number,
+  dateOrder?: DateOrder
 ): Promise<ImportResult> {
   const buffer = await file.arrayBuffer();
   const workbook = XLSX.read(buffer, { type: 'array' });
   const sheetName = workbook.SheetNames[0];
   const sheet = workbook.Sheets[sheetName];
   const rows = sheet ? XLSX.utils.sheet_to_json(sheet) : [];
+  const fieldMap = buildFieldMap(rows[0]);
 
   const valid: NewTransaction[] = [];
   const errors: ImportRowError[] = [];
   const ambiguousDates: ImportRowError[] = [];
+  const ambiguousDateOrder: ImportRowError[] = [];
+
+  const get = (row: Record<string, unknown>, field: keyof typeof HEADER_ALIASES): unknown =>
+    row[fieldMap[field] ?? field];
 
   rows.forEach((row, idx) => {
     const rowNum = idx + 2; // +1 for 0-index, +1 for the header row
-    const description = String(row['Description'] ?? '').trim();
-    const amountRaw = row['Amount'];
-    const amount = typeof amountRaw === 'number' ? amountRaw : parseFloat(String(amountRaw ?? ''));
-    const type = forcedType ?? normalizeType(row['Type']);
-    const category = String(row['Category'] ?? '').trim() || 'Other';
-    const dateResult = normalizeDate(row['Date'], yearForShortDates);
+    const description = String(get(row, 'Description') ?? '').trim();
+    const amount = normalizeAmount(get(row, 'Amount'));
+    const type = forcedType ?? normalizeType(get(row, 'Type'));
+    const category = String(get(row, 'Category') ?? '').trim() || 'Other';
+    const rawDate = get(row, 'Date');
+    const dateResult = normalizeDate(rawDate, yearForShortDates, dateOrder);
 
     if (!description) { errors.push({ row: rowNum, message: 'missing Description' }); return; }
     if (isNaN(amount)) { errors.push({ row: rowNum, message: 'missing or invalid Amount' }); return; }
     if (amount <= 0) { errors.push({ row: rowNum, message: 'Amount must be greater than 0' }); return; }
     if (amount > 999_999_999.99) { errors.push({ row: rowNum, message: 'Amount is too large' }); return; }
-    if (!type) { errors.push({ row: rowNum, message: `Type must be "Income" or "Expense" (got "${String(row['Type'] ?? '')}")` }); return; }
-    if (dateResult.kind === 'needsYear') { ambiguousDates.push({ row: rowNum, message: `"${String(row['Date'] ?? '')}" has no year` }); return; }
-    if (dateResult.kind === 'invalid') { errors.push({ row: rowNum, message: `unrecognized Date value ("${String(row['Date'] ?? '')}")` }); return; }
+    if (!type) { errors.push({ row: rowNum, message: `Type must be "Income" or "Expense" (got "${String(get(row, 'Type') ?? '')}")` }); return; }
+    if (dateResult.kind === 'needsYear') { ambiguousDates.push({ row: rowNum, message: `"${String(rawDate ?? '')}" has no year` }); return; }
+    if (dateResult.kind === 'needsDateOrder') { ambiguousDateOrder.push({ row: rowNum, message: `"${String(rawDate ?? '')}" could be MM/DD or DD/MM` }); return; }
+    if (dateResult.kind === 'invalid') { errors.push({ row: rowNum, message: `unrecognized Date value ("${String(rawDate ?? '')}")` }); return; }
 
     valid.push({
       description,
@@ -150,5 +328,5 @@ export async function parseTransactionsFile(
     });
   });
 
-  return { valid, errors, ambiguousDates };
+  return { valid, errors, ambiguousDates, ambiguousDateOrder };
 }

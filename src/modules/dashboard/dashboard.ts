@@ -13,7 +13,7 @@ import { initTheme } from '../../shared/utils/theme.utils.js';
 import { requireAuth } from '../../auth/auth.guard.js';
 import { exportTransactionsToExcel } from '../../shared/utils/export.utils.js';
 import { getCategoryOptions, rememberCategory } from '../../shared/utils/category.utils.js';
-import { parseTransactionsFile, promptYearForAmbiguousDates } from '../../shared/utils/import.utils.js';
+import { parseTransactionsFile, resolveAmbiguousImportRows } from '../../shared/utils/import.utils.js';
 import { ICONS } from '../../shared/utils/icons.utils.js';
 
 type Action =
@@ -415,15 +415,8 @@ const runInit = () => {
     const file = importInput.files?.[0];
     if (!file) return;
 
-    let { valid, errors, ambiguousDates } = await parseTransactionsFile(file);
-    if (ambiguousDates.length) {
-      const year = promptYearForAmbiguousDates(ambiguousDates.length);
-      if (year != null) {
-        ({ valid, errors } = await parseTransactionsFile(file, undefined, year));
-      } else {
-        errors = [...errors, ...ambiguousDates];
-      }
-    }
+    const first = await parseTransactionsFile(file);
+    const { valid, errors } = await resolveAmbiguousImportRows(file, first);
 
     for (const tx of valid) {
       await repo.add(tx);
