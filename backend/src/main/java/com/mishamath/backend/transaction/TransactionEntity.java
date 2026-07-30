@@ -18,6 +18,9 @@ public class TransactionEntity {
     @Column(name = "user_id")
     private UUID userId;
 
+    @Column(name = "tenant_id", nullable = false)
+    private UUID tenantId;
+
     @Column(nullable = false)
     private String description;
 
@@ -47,6 +50,9 @@ public class TransactionEntity {
 
     public UUID getUserId() { return userId; }
     public void setUserId(UUID userId) { this.userId = userId; }
+
+    public UUID getTenantId() { return tenantId; }
+    public void setTenantId(UUID tenantId) { this.tenantId = tenantId; }
 
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }

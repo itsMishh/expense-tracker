@@ -260,7 +260,7 @@ const runInit = () => {
         populateCategories(selectType.value);
       });
       populateCategories(tx.type);
-      inputCategory.value = tx.category;
+      inputCategory.value = tx.category ?? '';
       tdCategory.appendChild(inputCategory);
       tdCategory.appendChild(rowCategoryList);
 
@@ -303,6 +303,8 @@ const runInit = () => {
           history.push({ kind: 'update', oldTx });
           showToast('Transaction updated.');
           await refresh();
+        } else {
+          showError('Could not save changes — check your connection and try again.');
         }
       });
 
@@ -352,7 +354,14 @@ const runInit = () => {
     const err = validate({ desc, amount, date });
     if (err) { showError(err); input.desc.focus(); return; }
 
-    const tx = await repo.add({ description: desc, amount: parseFloat(amount), type, category: cat as Transaction['category'], date });
+    let tx: Transaction;
+    try {
+      tx = await repo.add({ description: desc, amount: parseFloat(amount), type, category: cat as Transaction['category'], date });
+    } catch (e) {
+      console.error('[dashboard] failed to add transaction', e);
+      showError('Could not save — check your connection and try again.');
+      return;
+    }
     rememberCategory(cat);
     history.push({ kind: 'create', id: tx.id });
 
@@ -365,7 +374,10 @@ const runInit = () => {
 
   async function onDelete(id: string): Promise<void> {
     const tx = await repo.remove(id);
-    if (!tx) return;
+    if (!tx) {
+      showToast('Could not delete — check your connection and try again.');
+      return;
+    }
     history.push({ kind: 'delete', tx });
     await refresh();
     showToast();
@@ -374,9 +386,14 @@ const runInit = () => {
   async function onUndo(): Promise<void> {
     const action = history.pop();
     if (!action) return;
-    if (action.kind === 'delete') await repo.restore(action.tx);
-    else if (action.kind === 'update') await repo.update(action.oldTx.id, action.oldTx);
-    else await repo.remove(action.id);
+    let ok: unknown;
+    if (action.kind === 'delete') ok = await repo.restore(action.tx);
+    else if (action.kind === 'update') ok = await repo.update(action.oldTx.id, action.oldTx);
+    else ok = await repo.remove(action.id);
+    if (!ok) {
+      showToast('Could not undo — check your connection and try again.');
+      return;
+    }
     hideToast();
     await refresh();
   }

@@ -1,5 +1,6 @@
 package com.mishamath.backend.auth;
 
+import com.mishamath.backend.tenant.TenantProvisioningService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -18,15 +19,21 @@ public class AuthController {
     private final UserRepository userRepo;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final TenantProvisioningService tenantProvisioningService;
 
     // Used to burn roughly the same BCrypt cost when the email doesn't exist,
     // so login response time doesn't reveal whether an account is registered.
     private final String dummyHash;
 
-    public AuthController(UserRepository userRepo, PasswordEncoder passwordEncoder, JwtService jwtService) {
+    public AuthController(
+            UserRepository userRepo,
+            PasswordEncoder passwordEncoder,
+            JwtService jwtService,
+            TenantProvisioningService tenantProvisioningService) {
         this.userRepo = userRepo;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.tenantProvisioningService = tenantProvisioningService;
         this.dummyHash = passwordEncoder.encode("not-a-real-password-timing-guard");
     }
 
@@ -49,6 +56,18 @@ public class AuthController {
         user.setEmail(email);
         user.setPasswordHash(passwordEncoder.encode(password));
         UserEntity saved = userRepo.save(user);
+
+        try {
+            tenantProvisioningService.provisionPersonalTenant(saved.getId());
+        } catch (Exception e) {
+            // The auth account is now saved in customer_master, but has no tenant to
+            // own transactions/budgets in the main DB — Postgres has no cross-database
+            // transactions, so this can't be rolled back atomically with the insert
+            // above. Surface it as a failed signup instead of handing back a token
+            // for an account that can't actually use the app.
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(Map.of("error", "signup could not be completed, please try again or contact support"));
+        }
 
         String token = jwtService.generateToken(saved.getId(), saved.getEmail());
         return ResponseEntity.status(HttpStatus.CREATED).body(new AuthResponse(token, saved.getEmail()));

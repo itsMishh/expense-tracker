@@ -23,7 +23,7 @@ import javax.sql.DataSource;
  */
 @Configuration
 @EnableJpaRepositories(
-    basePackages = "com.mishamath.backend.transaction",
+    basePackages = {"com.mishamath.backend.transaction", "com.mishamath.backend.tenant"},
     entityManagerFactoryRef = "mainEntityManagerFactory",
     transactionManagerRef = "mainTransactionManager"
 )
@@ -58,7 +58,7 @@ public class MainDataSourceConfig {
             @Qualifier("mainFlyway") Flyway flyway) {
         return builder
             .dataSource(mainDataSource())
-            .packages("com.mishamath.backend.transaction")
+            .packages("com.mishamath.backend.transaction", "com.mishamath.backend.tenant")
             .persistenceUnit("main")
             .build();
     }

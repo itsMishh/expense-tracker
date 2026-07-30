@@ -19,3 +19,6 @@ Thumbs.db
 # Docs are kept locally only, not committed
 *.md
 !/README.md
+
+# Local record of DB scripts run this session — not committed
+dbscripts/

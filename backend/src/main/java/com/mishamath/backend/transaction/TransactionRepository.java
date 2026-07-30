@@ -6,5 +6,5 @@ import java.util.List;
 import java.util.UUID;
 
 public interface TransactionRepository extends JpaRepository<TransactionEntity, UUID> {
-    List<TransactionEntity> findByUserIdOrderByCreatedAtDesc(UUID userId);
+    List<TransactionEntity> findByTenantIdOrderByCreatedAtDesc(UUID tenantId);
 }

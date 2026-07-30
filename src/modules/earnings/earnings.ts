@@ -284,6 +284,8 @@ const runInit = () => {
           history.push({ kind: 'update', oldTx });
           showToast('Transaction updated.');
           await refresh();
+        } else {
+          showError('Could not save changes — check your connection and try again.');
         }
       });
 
