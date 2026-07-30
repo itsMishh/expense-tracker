@@ -13,7 +13,7 @@ import { initTheme } from '../../shared/utils/theme.utils.js';
 import { requireAuth } from '../../auth/auth.guard.js';
 import { exportTransactionsToExcel } from '../../shared/utils/export.utils.js';
 import { getCategoryOptions, rememberCategory } from '../../shared/utils/category.utils.js';
-import { parseTransactionsFile } from '../../shared/utils/import.utils.js';
+import { parseTransactionsFile, promptYearForAmbiguousDates } from '../../shared/utils/import.utils.js';
 import { ICONS } from '../../shared/utils/icons.utils.js';
 
 type Period = 'all' | 'daily' | 'weekly' | 'monthly';
@@ -358,8 +358,10 @@ const runInit = () => {
     const action = history.pop();
     if (!action) return;
     if (action.kind === 'delete') await repo.restore(action.tx);
-    else if (action.kind === 'update') await repo.update(action.oldTx.id, action.oldTx);
-    else await repo.remove(action.id);
+    else if (action.kind === 'update') {
+      const { id: _id, createdAt: _createdAt, ...data } = action.oldTx;
+      await repo.update(action.oldTx.id, data);
+    } else await repo.remove(action.id);
     hideToast();
     await refresh();
   }
@@ -382,7 +384,16 @@ const runInit = () => {
     if (!file) return;
 
     // Forced to 'income' — this page is income-only regardless of what the file's Type column says.
-    const { valid, errors } = await parseTransactionsFile(file, 'income');
+    let { valid, errors, ambiguousDates } = await parseTransactionsFile(file, 'income');
+    if (ambiguousDates.length) {
+      const year = promptYearForAmbiguousDates(ambiguousDates.length);
+      if (year != null) {
+        ({ valid, errors } = await parseTransactionsFile(file, 'income', year));
+      } else {
+        errors = [...errors, ...ambiguousDates];
+      }
+    }
+
     for (const tx of valid) {
       await repo.add(tx);
       rememberCategory(tx.category);
@@ -431,13 +442,13 @@ const runInit = () => {
   initNavbar();
   initTheme();
 
+  // Transactions now live on the backend (not localStorage), so there's no local key to
+  // listen for there anymore — only currency formatting still syncs across tabs this way.
   window.addEventListener('storage', (e) => {
-    if (e.key === STORAGE_KEYS.TRANSACTIONS || e.key === STORAGE_KEYS.CURRENCY) {
-      if (e.key === STORAGE_KEYS.CURRENCY) {
-        activeCurrency = read<string>(STORAGE_KEYS.CURRENCY) ?? DEFAULT_CURRENCY;
-        applyCurrency(activeCurrency);
-      }
-      void refresh();
+    if (e.key === STORAGE_KEYS.CURRENCY) {
+      activeCurrency = read<string>(STORAGE_KEYS.CURRENCY) ?? DEFAULT_CURRENCY;
+      applyCurrency(activeCurrency);
+      render();
     }
   });
 

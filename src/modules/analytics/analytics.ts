@@ -224,13 +224,13 @@ const runInit = () => {
   initNavbar();
   initTheme();
 
+  // Transactions now live on the backend (not localStorage), so there's no local key to
+  // listen for there anymore — only currency formatting still syncs across tabs this way.
   window.addEventListener('storage', (e) => {
     if (e.key === STORAGE_KEYS.CURRENCY) {
       activeCurrency = read<string>(STORAGE_KEYS.CURRENCY) ?? DEFAULT_CURRENCY;
       applyCurrency(activeCurrency);
       render();
-    } else if (e.key === STORAGE_KEYS.TRANSACTIONS) {
-      void refresh();
     }
   });
 

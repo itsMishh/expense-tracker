@@ -354,6 +354,9 @@ const runInit = () => {
     });
   });
 
+  // Transactions now live on the backend (not localStorage), so there's no local key to
+  // listen for there anymore — budgets and currency still live in localStorage and sync
+  // across tabs this way.
   window.addEventListener('storage', (e) => {
     if (e.key === STORAGE_KEYS.CURRENCY) {
       activeCurrency = read<string>(STORAGE_KEYS.CURRENCY) ?? DEFAULT_CURRENCY;
@@ -361,8 +364,6 @@ const runInit = () => {
       render(); // formatting-only change — re-render cached data, no refetch
     } else if (e.key === STORAGE_KEYS.BUDGETS) {
       render(); // budgets are local — no transaction refetch needed
-    } else if (e.key === STORAGE_KEYS.TRANSACTIONS) {
-      void refresh();
     }
   });
 
