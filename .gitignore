@@ -15,5 +15,7 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Docs are kept locally only, not committed
 *.md
-!README.md
+!/README.md
