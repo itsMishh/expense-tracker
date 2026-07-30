@@ -11,28 +11,28 @@
   --border-grid:    #f5f5f4;
   --border-strong:  #a8a29e;
 
-  /* Text - Dark Slate primary base */
+  /* Typography colors */
   --text-primary:   #0f172a;
   --text-secondary: #475569;
   --text-muted:     #64748b;
 
-  /* Pastel panel header bands — matching the reference */
-  --panel-overview:     #f1f5f9;   /* soft slate */
-  --panel-transactions: #f8fafc;   /* soft white-slate */
-  --panel-breakdown:    #f1f5f9;   /* soft slate */
-  --panel-earnings:     #d1fae5;   /* soft matcha green */
+  /* UI panel header backgrounds */
+  --panel-overview:     #f1f5f9;
+  --panel-transactions: #f8fafc;
+  --panel-breakdown:    #f1f5f9;
+  --panel-earnings:     #d1fae5;
 
-  /* Semantic data colors */
-  --color-income:        #10b981;  /* Fresh Matcha */
-  --color-expense:       #ef4444;  /* Rose Red */
-  --color-savings:       #f59e0b;  /* Bright Mango */
-  --color-accent:        #334155;  /* Neutral Charcoal Accent */
+  /* Data & action colors */
+  --color-income:        #10b981;
+  --color-expense:       #ef4444;
+  --color-savings:       #f59e0b;
+  --color-accent:        #334155;
 
   --color-income-light:  #ecfdf5;
   --color-expense-light: #fff5f5;
   --color-savings-light: #fef3c7;
 
-  /* Input fields backgrounds */
+  /* Forms & tables layout options */
   --bg-input:            #ffffff;
   --bg-input-focus:      #fffff8;
   --bg-tfoot:            #f0f4f0;
@@ -84,9 +84,9 @@
   --panel-breakdown:    rgba(148, 163, 184, 0.12);
   --panel-earnings:     rgba(52, 211, 153, 0.15);
 
-  --color-income:        #34d399;  /* Softer Mint Green */
-  --color-expense:       #f87171;  /* Softer Coral Red */
-  --color-savings:       #fbbf24;  /* Softer Amber Gold */
+  --color-income:        #34d399;
+  --color-expense:       #f87171;
+  --color-savings:       #fbbf24;
   --color-accent:        #94a3b8;
 
   --color-income-light:  rgba(52, 211, 153, 0.08);

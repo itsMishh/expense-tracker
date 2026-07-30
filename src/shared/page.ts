@@ -10,18 +10,16 @@ import type { Transaction } from '../core/types/index.js';
 import { initContactForm } from './utils/contact.utils.js';
 import { initNavbar } from './utils/nav.utils.js';
 import { initTheme } from './utils/theme.utils.js';
+import { exportTransactionsToExcel } from './utils/export.utils.js';
+import { getCategoryOptions, rememberCategory } from './utils/category.utils.js';
+import { requireAuth } from '../auth/auth.guard.js';
+import { parseTransactionsFile } from './utils/import.utils.js';
+import { ICONS } from './utils/icons.utils.js';
 
 type Action =
   | { kind: 'create'; id: string }
   | { kind: 'delete'; tx: Transaction }
   | { kind: 'update'; oldTx: Transaction };
-
-const ICONS = {
-  edit: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>`,
-  delete: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>`,
-  save: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`,
-  cancel: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`
-};
 
 export interface PageConfig {
   getTransactions: (all: Transaction[]) => Transaction[];
@@ -37,6 +35,8 @@ function q<T extends HTMLElement>(id: string): T {
 
 export function init(config: PageConfig): void {
   const runInit = () => {
+    if (!requireAuth()) return;
+
     const el = {
       balance:   q('overview-balance'),
       income:    q('overview-income'),
@@ -54,15 +54,19 @@ export function init(config: PageConfig): void {
       desc:     q<HTMLInputElement>('input-desc'),
       amount:   q<HTMLInputElement>('input-amount'),
       type:     q<HTMLSelectElement>('input-type'),
-      category: q<HTMLSelectElement>('input-category'),
+      category: q<HTMLInputElement>('input-category'),
       date:     q<HTMLInputElement>('input-date'),
     };
+    const categoryOptions = q<HTMLDataListElement>('input-category-options');
 
     const btn = {
       add:      q('btn-add'),
       undo:     q('btn-undo'),
       currency: q('btn-currency-toggle'),
+      export:   q('btn-export'),
+      import:   q('btn-import'),
     };
+    const importInput = q<HTMLInputElement>('input-import');
 
     let activeCurrency = read<string>(STORAGE_KEYS.CURRENCY) ?? DEFAULT_CURRENCY;
 
@@ -102,13 +106,31 @@ export function init(config: PageConfig): void {
       el.errorRow.setAttribute('aria-hidden', 'true');
     }
 
-    function refresh(): void {
-      const txs = config.getTransactions(repo.getAll());
+    let cachedAll: Transaction[] = [];
+    let refreshSeq = 0;
+
+    function render(): void {
+      const txs = config.getTransactions(cachedAll);
       renderCards(txs);
       renderRows(txs);
       el.count.textContent = `${txs.length} ${config.countLabel}`;
       el.empty.classList.toggle('empty-state--hidden', txs.length > 0);
       el.empty.setAttribute('aria-hidden', txs.length > 0 ? 'true' : 'false');
+    }
+
+    async function refresh(): Promise<void> {
+      const seq = ++refreshSeq;
+      let all: Transaction[];
+      try {
+        all = await repo.getAll();
+      } catch (err) {
+        console.error('[page] failed to load transactions', err);
+        showToast('Could not load transactions — check your connection and try again.');
+        return;
+      }
+      if (seq !== refreshSeq) return; // a newer refresh() already landed; drop this stale response
+      cachedAll = all;
+      render();
     }
 
     function renderCards(txs: Transaction[]): void {
@@ -182,7 +204,7 @@ export function init(config: PageConfig): void {
       function renderEditMode(): void {
         tr.innerHTML = '';
 
-        // Description Input
+        // Render inline input controls for row editing
         const tdDesc = document.createElement('td');
         tdDesc.className = 'col-desc';
         tdDesc.setAttribute('data-label', 'Description');
@@ -192,7 +214,6 @@ export function init(config: PageConfig): void {
         inputDesc.value = tx.description;
         tdDesc.appendChild(inputDesc);
 
-        // Amount Input
         const tdAmount = document.createElement('td');
         tdAmount.className = 'col-amount';
         tdAmount.setAttribute('data-label', 'Amount');
@@ -203,7 +224,6 @@ export function init(config: PageConfig): void {
         inputAmount.value = String(tx.amount);
         tdAmount.appendChild(inputAmount);
 
-        // Type Input
         const tdType = document.createElement('td');
         tdType.className = 'col-type';
         tdType.setAttribute('data-label', 'Type');
@@ -220,32 +240,36 @@ export function init(config: PageConfig): void {
         selectType.value = tx.type;
         tdType.appendChild(selectType);
 
-        // Category Input
         const tdCategory = document.createElement('td');
         tdCategory.className = 'col-category';
         tdCategory.setAttribute('data-label', 'Category');
-        const selectCategory = document.createElement('select');
-        selectCategory.className = 'entry-select';
-        
+        const inputCategory = document.createElement('input');
+        inputCategory.type = 'text';
+        inputCategory.className = 'entry-select';
+        inputCategory.autocomplete = 'off';
+        const rowCategoryListId = `edit-category-options-${tx.id}`;
+        inputCategory.setAttribute('list', rowCategoryListId);
+        const rowCategoryList = document.createElement('datalist');
+        rowCategoryList.id = rowCategoryListId;
+
         function populateCategories(typeValue: string): void {
-          selectCategory.innerHTML = '';
-          const cats = typeValue === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+          rowCategoryList.innerHTML = '';
+          const cats = getCategoryOptions(typeValue === 'income' ? 'income' : 'expense');
           for (const cat of cats) {
             const opt = document.createElement('option');
             opt.value = cat;
-            opt.textContent = cat;
-            selectCategory.appendChild(opt);
+            rowCategoryList.appendChild(opt);
           }
         }
-        
+
         selectType.addEventListener('change', () => {
           populateCategories(selectType.value);
         });
         populateCategories(tx.type);
-        selectCategory.value = tx.category;
-        tdCategory.appendChild(selectCategory);
+        inputCategory.value = tx.category;
+        tdCategory.appendChild(inputCategory);
+        tdCategory.appendChild(rowCategoryList);
 
-        // Date Input
         const tdDate = document.createElement('td');
         tdDate.className = 'col-date';
         tdDate.setAttribute('data-label', 'Date');
@@ -255,17 +279,16 @@ export function init(config: PageConfig): void {
         inputDate.value = tx.date;
         tdDate.appendChild(inputDate);
 
-        // Action Buttons
         const saveBtn = document.createElement('button');
         saveBtn.type = 'button';
         saveBtn.className = 'btn btn--save';
         saveBtn.setAttribute('aria-label', 'Save changes');
         saveBtn.innerHTML = ICONS.save;
-        saveBtn.addEventListener('click', () => {
+        saveBtn.addEventListener('click', async () => {
           const newDesc = inputDesc.value.trim();
           const newAmount = inputAmount.value.trim();
           const newType = selectType.value as Transaction['type'];
-          const newCat = selectCategory.value;
+          const newCat = inputCategory.value.trim();
           const newDate = inputDate.value;
 
           const err = validate({ desc: newDesc, amount: newAmount, date: newDate });
@@ -273,7 +296,7 @@ export function init(config: PageConfig): void {
           hideError();
 
           const oldTx = { ...tx };
-          const updated = repo.update(tx.id, {
+          const updated = await repo.update(tx.id, {
             description: newDesc,
             amount: parseFloat(newAmount),
             type: newType,
@@ -282,9 +305,10 @@ export function init(config: PageConfig): void {
           });
 
           if (updated) {
+            rememberCategory(newCat);
             history.push({ kind: 'update', oldTx });
             showToast('Transaction updated.');
-            refresh();
+            await refresh();
           }
         });
 
@@ -303,7 +327,7 @@ export function init(config: PageConfig): void {
         tdActions.appendChild(saveBtn);
         tdActions.appendChild(cancelBtn);
 
-        [inputDesc, inputAmount, selectType, selectCategory, inputDate].forEach(inp => {
+        [inputDesc, inputAmount, selectType, inputCategory, inputDate].forEach(inp => {
           inp.addEventListener('keydown', (e: Event) => {
             const ke = e as KeyboardEvent;
             if (ke.key === 'Enter') {
@@ -323,61 +347,90 @@ export function init(config: PageConfig): void {
       return tr;
     }
 
-    function onAdd(): void {
+    async function onAdd(): Promise<void> {
       hideError();
       const desc   = input.desc.value.trim();
       const amount = input.amount.value.trim();
       const type   = input.type.value as Transaction['type'];
-      const cat    = input.category.value || 'Other';
+      const cat    = input.category.value.trim() || 'Other';
       const date   = input.date.value;
 
       const err = validate({ desc, amount, date });
       if (err) { showError(err); input.desc.focus(); return; }
 
-      const tx = repo.add({
+      const tx = await repo.add({
         description: desc,
         amount: parseFloat(amount),
         type,
         category: cat as Transaction['category'],
         date,
       });
+      rememberCategory(cat);
       history.push({ kind: 'create', id: tx.id });
 
       input.desc.value = '';
       input.amount.value = '';
       input.category.value = '';
       input.desc.focus();
-      refresh();
+      await refresh();
     }
 
-    function onDelete(id: string): void {
-      const tx = repo.remove(id);
+    async function onDelete(id: string): Promise<void> {
+      const tx = await repo.remove(id);
       if (!tx) return;
       history.push({ kind: 'delete', tx });
-      refresh();
+      await refresh();
       showToast();
     }
 
-    function onUndo(): void {
+    async function onUndo(): Promise<void> {
       const action = history.pop();
       if (!action) return;
-      if (action.kind === 'delete') repo.restore(action.tx);
-      else if (action.kind === 'update') repo.update(action.oldTx.id, action.oldTx);
-      else repo.remove(action.id);
+      if (action.kind === 'delete') await repo.restore(action.tx);
+      else if (action.kind === 'update') await repo.update(action.oldTx.id, action.oldTx);
+      else await repo.remove(action.id);
       hideToast();
-      refresh();
+      await refresh();
     }
 
     function onCurrencyToggle(): void {
       activeCurrency = activeCurrency === 'CAD' ? 'USD' : 'CAD';
       write(STORAGE_KEYS.CURRENCY, activeCurrency);
       applyCurrency(activeCurrency);
-      refresh();
+      render(); // formatting-only change — re-render cached data, no refetch
+    }
+
+    async function onExport(): Promise<void> {
+      const txs = config.getTransactions(await repo.getAll());
+      exportTransactionsToExcel(txs, `mishamath-${config.countLabel.replace(/\s+/g, '-')}`);
+    }
+
+    async function onImportFile(): Promise<void> {
+      const file = importInput.files?.[0];
+      if (!file) return;
+
+      const { valid, errors } = await parseTransactionsFile(file);
+      for (const tx of valid) {
+        await repo.add(tx);
+        rememberCategory(tx.category);
+      }
+      importInput.value = '';
+      await refresh();
+
+      if (errors.length) {
+        console.warn('[import] skipped rows:', errors);
+        showToast(`Imported ${valid.length}, skipped ${errors.length} row(s) — see console for details.`);
+      } else {
+        showToast(`Imported ${valid.length} transaction${valid.length === 1 ? '' : 's'}.`);
+      }
     }
 
     btn.add.addEventListener('click', onAdd);
     btn.undo.addEventListener('click', onUndo);
     btn.currency.addEventListener('click', onCurrencyToggle);
+    btn.export.addEventListener('click', onExport);
+    btn.import.addEventListener('click', () => importInput.click());
+    importInput.addEventListener('change', onImportFile);
 
     [input.desc, input.amount, input.type, input.category, input.date].forEach(inp =>
       inp.addEventListener('keydown', (e: Event) => {
@@ -405,38 +458,25 @@ export function init(config: PageConfig): void {
           activeCurrency = read<string>(STORAGE_KEYS.CURRENCY) ?? DEFAULT_CURRENCY;
           applyCurrency(activeCurrency);
         }
-        refresh();
+        void refresh();
       }
     });
 
     function syncCategoryDropdown(): void {
-      const type = input.type.value;
-      const categories = type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+      const type = input.type.value === 'income' ? 'income' : 'expense';
       const currentVal = input.category.value;
-      const placeholderText = input.category.options[0]?.text || '— none —';
-      input.category.innerHTML = '';
-      
-      const placeholderOpt = document.createElement('option');
-      placeholderOpt.value = '';
-      placeholderOpt.textContent = placeholderText;
-      input.category.appendChild(placeholderOpt);
-      
+      const categories = getCategoryOptions(type);
+
+      categoryOptions.innerHTML = '';
       for (const cat of categories) {
-        if (cat === 'Other') continue;
         const opt = document.createElement('option');
         opt.value = cat;
-        opt.textContent = cat;
-        input.category.appendChild(opt);
+        categoryOptions.appendChild(opt);
       }
-      
-      const otherOpt = document.createElement('option');
-      otherOpt.value = 'Other';
-      otherOpt.textContent = 'Other';
-      input.category.appendChild(otherOpt);
-      
-      if (Array.from(input.category.options).some(opt => opt.value === currentVal)) {
-        input.category.value = currentVal;
-      } else {
+
+      // Only reset the typed value if it belonged to the *other* type's built-in list.
+      const otherTypeCategories = type === 'income' ? EXPENSE_CATEGORIES : INCOME_CATEGORIES;
+      if ((otherTypeCategories as readonly string[]).includes(currentVal)) {
         input.category.value = '';
       }
     }
@@ -447,7 +487,7 @@ export function init(config: PageConfig): void {
     el.period.textContent = config.periodLabel;
     applyCurrency(activeCurrency);
     syncCategoryDropdown();
-    refresh();
+    void refresh();
   };
 
   if (document.readyState === 'loading') {

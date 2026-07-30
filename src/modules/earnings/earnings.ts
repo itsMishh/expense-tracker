@@ -10,19 +10,17 @@ import type { Transaction } from '../../core/types/index.js';
 import { initContactForm } from '../../shared/utils/contact.utils.js';
 import { initNavbar } from '../../shared/utils/nav.utils.js';
 import { initTheme } from '../../shared/utils/theme.utils.js';
+import { requireAuth } from '../../auth/auth.guard.js';
+import { exportTransactionsToExcel } from '../../shared/utils/export.utils.js';
+import { getCategoryOptions, rememberCategory } from '../../shared/utils/category.utils.js';
+import { parseTransactionsFile } from '../../shared/utils/import.utils.js';
+import { ICONS } from '../../shared/utils/icons.utils.js';
 
 type Period = 'all' | 'daily' | 'weekly' | 'monthly';
 type Action =
   | { kind: 'create'; id: string }
   | { kind: 'delete'; tx: Transaction }
   | { kind: 'update'; oldTx: Transaction };
-
-const ICONS = {
-  edit: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>`,
-  delete: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>`,
-  save: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`,
-  cancel: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`
-};
 
 const history = new UndoStack<Action>(10);
 
@@ -49,6 +47,8 @@ function periodLabel(period: Period): string {
 }
 
 const runInit = () => {
+  if (!requireAuth()) return;
+
   const el = {
     total:      q('overview-total'),
     avg:        q('overview-avg'),
@@ -67,15 +67,19 @@ const runInit = () => {
   const input = {
     desc:     q<HTMLInputElement>('input-desc'),
     amount:   q<HTMLInputElement>('input-amount'),
-    category: q<HTMLSelectElement>('input-category'),
+    category: q<HTMLInputElement>('input-category'),
     date:     q<HTMLInputElement>('input-date'),
   };
+  const categoryOptions = q<HTMLDataListElement>('input-category-options');
 
   const btn = {
     add:      q('btn-add'),
     undo:     q('btn-undo'),
     currency: q('btn-currency-toggle'),
+    export:   q('btn-export'),
+    import:   q('btn-import'),
   };
+  const importInput = q<HTMLInputElement>('input-import');
 
   let activePeriod: Period = 'monthly';
   let activeCurrency = read<string>(STORAGE_KEYS.CURRENCY) ?? DEFAULT_CURRENCY;
@@ -114,9 +118,11 @@ const runInit = () => {
     el.errorRow.setAttribute('aria-hidden', 'true');
   }
 
-  function refresh(): void {
-    const income   = filter.byType(repo.getAll(), 'income');
-    const filtered = applyPeriodFilter(income, activePeriod);
+  let cachedEarnings: Transaction[] = [];
+  let refreshSeq = 0;
+
+  function render(): void {
+    const filtered = applyPeriodFilter(cachedEarnings, activePeriod);
 
     const total = filter.sum(filtered);
     const avg   = filtered.length ? total / filtered.length : 0;
@@ -132,6 +138,21 @@ const runInit = () => {
     renderRows(filtered);
     el.empty.classList.toggle('empty-state--hidden', filtered.length > 0);
     el.empty.setAttribute('aria-hidden', filtered.length > 0 ? 'true' : 'false');
+  }
+
+  async function refresh(): Promise<void> {
+    const seq = ++refreshSeq;
+    let all: Transaction[];
+    try {
+      all = await repo.getAll();
+    } catch (err) {
+      console.error('[earnings] failed to load transactions', err);
+      showToast('Could not load transactions — check your connection and try again.');
+      return;
+    }
+    if (seq !== refreshSeq) return; // a newer refresh() already landed; drop this stale response
+    cachedEarnings = filter.byType(all, 'income');
+    render();
   }
 
   function renderRows(txs: Transaction[]): void {
@@ -186,7 +207,7 @@ const runInit = () => {
     function renderEditMode(): void {
       tr.innerHTML = '';
 
-      // Description Input
+      // Render inline input controls for row editing
       const tdDesc = document.createElement('td');
       tdDesc.className = 'col-desc';
       tdDesc.setAttribute('data-label', 'Description');
@@ -196,7 +217,6 @@ const runInit = () => {
       inputDesc.value = tx.description;
       tdDesc.appendChild(inputDesc);
 
-      // Amount Input
       const tdAmount = document.createElement('td');
       tdAmount.className = 'col-amount';
       tdAmount.setAttribute('data-label', 'Amount');
@@ -207,34 +227,26 @@ const runInit = () => {
       inputAmount.value = String(tx.amount);
       tdAmount.appendChild(inputAmount);
 
-      // Category Input
       const tdCategory = document.createElement('td');
       tdCategory.className = 'col-category';
       tdCategory.setAttribute('data-label', 'Category');
-      const selectCategory = document.createElement('select');
-      selectCategory.className = 'entry-select';
-      
-      const placeholderOpt = document.createElement('option');
-      placeholderOpt.value = '';
-      placeholderOpt.textContent = '— none —';
-      selectCategory.appendChild(placeholderOpt);
-      
-      for (const cat of INCOME_CATEGORIES) {
-        if (cat === 'Other') continue;
+      const inputCategory = document.createElement('input');
+      inputCategory.type = 'text';
+      inputCategory.className = 'entry-select';
+      inputCategory.autocomplete = 'off';
+      const rowCategoryListId = `edit-category-options-${tx.id}`;
+      inputCategory.setAttribute('list', rowCategoryListId);
+      const rowCategoryList = document.createElement('datalist');
+      rowCategoryList.id = rowCategoryListId;
+      for (const cat of getCategoryOptions('income')) {
         const opt = document.createElement('option');
         opt.value = cat;
-        opt.textContent = cat;
-        selectCategory.appendChild(opt);
+        rowCategoryList.appendChild(opt);
       }
-      
-      const otherOpt = document.createElement('option');
-      otherOpt.value = 'Other';
-      otherOpt.textContent = 'Other';
-      selectCategory.appendChild(otherOpt);
-      selectCategory.value = tx.category;
-      tdCategory.appendChild(selectCategory);
+      inputCategory.value = tx.category;
+      tdCategory.appendChild(inputCategory);
+      tdCategory.appendChild(rowCategoryList);
 
-      // Date Input
       const tdDate = document.createElement('td');
       tdDate.className = 'col-date';
       tdDate.setAttribute('data-label', 'Date');
@@ -244,16 +256,15 @@ const runInit = () => {
       inputDate.value = tx.date;
       tdDate.appendChild(inputDate);
 
-      // Action Buttons
       const saveBtn = document.createElement('button');
       saveBtn.type = 'button';
       saveBtn.className = 'btn btn--save';
       saveBtn.setAttribute('aria-label', 'Save changes');
       saveBtn.innerHTML = ICONS.save;
-      saveBtn.addEventListener('click', () => {
+      saveBtn.addEventListener('click', async () => {
         const newDesc = inputDesc.value.trim();
         const newAmount = inputAmount.value.trim();
-        const newCat = selectCategory.value;
+        const newCat = inputCategory.value.trim();
         const newDate = inputDate.value;
 
         const err = validate({ desc: newDesc, amount: newAmount, date: newDate });
@@ -261,7 +272,7 @@ const runInit = () => {
         hideError();
 
         const oldTx = { ...tx };
-        const updated = repo.update(tx.id, {
+        const updated = await repo.update(tx.id, {
           description: newDesc,
           amount: parseFloat(newAmount),
           category: newCat as Transaction['category'],
@@ -269,9 +280,10 @@ const runInit = () => {
         });
 
         if (updated) {
+          rememberCategory(newCat);
           history.push({ kind: 'update', oldTx });
           showToast('Transaction updated.');
-          refresh();
+          await refresh();
         }
       });
 
@@ -290,7 +302,7 @@ const runInit = () => {
       tdActions.appendChild(saveBtn);
       tdActions.appendChild(cancelBtn);
 
-      [inputDesc, inputAmount, selectCategory, inputDate].forEach(inp => {
+      [inputDesc, inputAmount, inputCategory, inputDate].forEach(inp => {
         inp.addEventListener('keydown', (e: Event) => {
           const ke = e as KeyboardEvent;
           if (ke.key === 'Enter') {
@@ -310,50 +322,78 @@ const runInit = () => {
     return tr;
   }
 
-  function onAdd(): void {
+  async function onAdd(): Promise<void> {
     hideError();
     const desc   = input.desc.value.trim();
     const amount = input.amount.value.trim();
     const type   = 'income';
-    const cat    = input.category.value || 'Other';
+    const cat    = input.category.value.trim() || 'Other';
     const date   = input.date.value;
 
     const err = validate({ desc, amount, date });
     if (err) { showError(err); input.desc.focus(); return; }
 
-    const tx = repo.add({ description: desc, amount: parseFloat(amount), type, category: cat as Transaction['category'], date });
+    const tx = await repo.add({ description: desc, amount: parseFloat(amount), type, category: cat as Transaction['category'], date });
+    rememberCategory(cat);
     history.push({ kind: 'create', id: tx.id });
 
     input.desc.value = '';
     input.amount.value = '';
     input.category.value = '';
     input.desc.focus();
-    refresh();
+    await refresh();
   }
 
-  function onDelete(id: string): void {
-    const tx = repo.remove(id);
+  async function onDelete(id: string): Promise<void> {
+    const tx = await repo.remove(id);
     if (!tx) return;
     history.push({ kind: 'delete', tx });
-    refresh();
+    await refresh();
     showToast();
   }
 
-  function onUndo(): void {
+  async function onUndo(): Promise<void> {
     const action = history.pop();
     if (!action) return;
-    if (action.kind === 'delete') repo.restore(action.tx);
-    else if (action.kind === 'update') repo.update(action.oldTx.id, action.oldTx);
-    else repo.remove(action.id);
+    if (action.kind === 'delete') await repo.restore(action.tx);
+    else if (action.kind === 'update') await repo.update(action.oldTx.id, action.oldTx);
+    else await repo.remove(action.id);
     hideToast();
-    refresh();
+    await refresh();
   }
 
   function onCurrencyToggle(): void {
     activeCurrency = activeCurrency === 'CAD' ? 'USD' : 'CAD';
     write(STORAGE_KEYS.CURRENCY, activeCurrency);
     applyCurrency(activeCurrency);
-    refresh();
+    render(); // formatting-only change — re-render cached data, no refetch
+  }
+
+  async function onExport(): Promise<void> {
+    const earnings = filter.byType(await repo.getAll(), 'income');
+    const filtered = applyPeriodFilter(earnings, activePeriod);
+    exportTransactionsToExcel(filtered, 'mishamath-earnings');
+  }
+
+  async function onImportFile(): Promise<void> {
+    const file = importInput.files?.[0];
+    if (!file) return;
+
+    // Forced to 'income' — this page is income-only regardless of what the file's Type column says.
+    const { valid, errors } = await parseTransactionsFile(file, 'income');
+    for (const tx of valid) {
+      await repo.add(tx);
+      rememberCategory(tx.category);
+    }
+    importInput.value = '';
+    await refresh();
+
+    if (errors.length) {
+      console.warn('[import] skipped rows:', errors);
+      showToast(`Imported ${valid.length}, skipped ${errors.length} row(s) — see console for details.`);
+    } else {
+      showToast(`Imported ${valid.length} earning${valid.length === 1 ? '' : 's'}.`);
+    }
   }
 
   function setActiveTab(period: Period): void {
@@ -363,7 +403,7 @@ const runInit = () => {
       tab.classList.toggle('filter-tab--active', isActive);
       tab.setAttribute('aria-pressed', String(isActive));
     });
-    refresh();
+    render(); // switching the period filter only needs to re-slice cached data
   }
 
   document.querySelectorAll<HTMLButtonElement>('.filter-tab').forEach(tab => {
@@ -375,6 +415,9 @@ const runInit = () => {
   btn.add.addEventListener('click', onAdd);
   btn.undo.addEventListener('click', onUndo);
   btn.currency.addEventListener('click', onCurrencyToggle);
+  btn.export.addEventListener('click', onExport);
+  btn.import.addEventListener('click', () => importInput.click());
+  importInput.addEventListener('change', onImportFile);
 
   [input.desc, input.amount, input.category, input.date].forEach(inp =>
     inp.addEventListener('keydown', (e: Event) => {
@@ -392,35 +435,21 @@ const runInit = () => {
         activeCurrency = read<string>(STORAGE_KEYS.CURRENCY) ?? DEFAULT_CURRENCY;
         applyCurrency(activeCurrency);
       }
-      refresh();
+      void refresh();
     }
   });
 
-  // Populate category options for income
-  const placeholderText = input.category.options[0]?.text || '— none —';
-  input.category.innerHTML = '';
-  
-  const placeholderOpt = document.createElement('option');
-  placeholderOpt.value = '';
-  placeholderOpt.textContent = placeholderText;
-  input.category.appendChild(placeholderOpt);
-  
-  for (const cat of INCOME_CATEGORIES) {
-    if (cat === 'Other') continue;
+  // Populate category suggestions for income
+  for (const cat of getCategoryOptions('income')) {
     const opt = document.createElement('option');
     opt.value = cat;
-    opt.textContent = cat;
-    input.category.appendChild(opt);
+    categoryOptions.appendChild(opt);
   }
-  
-  const otherOpt = document.createElement('option');
-  otherOpt.value = 'Other';
-  otherOpt.textContent = 'Other';
-  input.category.appendChild(otherOpt);
 
   input.date.value = todayISO();
   applyCurrency(activeCurrency);
   setActiveTab('monthly');
+  void refresh();
 };
 
 if (document.readyState === 'loading') {

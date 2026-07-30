@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: mishamath-postgres
+    environment:
+      POSTGRES_DB: mishamath
+      POSTGRES_USER: mishamath
+      POSTGRES_PASSWORD: mishamath
+    ports:
+      - "5432:5432"
+    volumes:
+      - mishamath_pgdata:/var/lib/postgresql/data
+      - ./init-db:/docker-entrypoint-initdb.d
+
+volumes:
+  mishamath_pgdata:

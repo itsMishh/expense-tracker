@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: mishamath-backend
+
+app:
+  datasource:
+    # Main application database — transactions and everything else the app owns.
+    main:
+      url: jdbc:postgresql://localhost:5432/mishamath
+      username: mishamath
+      password: mishamath
+      driver-class-name: org.postgresql.Driver
+
+    # Customer Master database — owns login/signup identity, kept separate on purpose.
+    customer-master:
+      url: jdbc:postgresql://localhost:5432/customer_master
+      username: mishamath
+      password: mishamath
+      driver-class-name: org.postgresql.Driver
+
+  jwt:
+    # Dev-only secret. Replace with a real generated secret (32+ random bytes) before
+    # any real deployment — do not reuse this value outside local development.
+    secret: "mishamath-dev-only-jwt-secret-please-replace-before-prod-32bytes+"
+    expiration-minutes: 1440
+
+server:
+  port: 8080

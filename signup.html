@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Create a Mishamath account.">
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self' 'sha256-vvt4KWwuNr51XfE5m+hzeNEGhiOfZzG97ccfqGsPwvE='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' http://localhost:8080 http://127.0.0.1:8080;">
+  <script src="dist/shared/theme-init.js"></script>
+
+  <title>Sign up — Mishamath</title>
+
+  <link rel="stylesheet" href="styles/globals.css">
+  <link rel="stylesheet" href="styles/layout.css">
+  <link rel="stylesheet" href="styles/components.css">
+  <link rel="stylesheet" href="styles/utilities.css">
+
+  <script type="module" src="dist/modules/signup/signup.js"></script>
+  <link rel='icon' type='image/svg+xml' href='assets/logo.svg'>
+</head>
+
+<body>
+
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <main id="main-content" class="auth-shell" tabindex="-1">
+    <div class="auth-card card">
+      <div class="nav__brand auth-card__brand">
+        <svg class="nav__brand-logo" viewBox="160 130 530 280" fill="none" stroke="currentColor" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <g transform="translate(130, 60)">
+            <polyline points="50,330 200,90 310,190 420,90 540,250"></polyline>
+            <circle cx="50" cy="330" r="26" fill="currentColor" stroke="none"></circle>
+            <circle cx="200" cy="90" r="26" fill="currentColor" stroke="none"></circle>
+            <circle cx="310" cy="190" r="26" fill="currentColor" stroke="none"></circle>
+            <circle cx="420" cy="90" r="26" fill="currentColor" stroke="none"></circle>
+            <circle cx="540" cy="250" r="26" fill="currentColor" stroke="none"></circle>
+          </g>
+        </svg>
+        <span class="nav__title">Mishamath</span>
+      </div>
+
+      <h1 class="page-title auth-card__title">Sign up</h1>
+
+      <form id="signup-form" novalidate>
+        <div class="auth-field">
+          <label for="input-email" class="sr-only">Email</label>
+          <input type="email" id="input-email" class="entry-input" placeholder="Email" autocomplete="username" required>
+        </div>
+        <div class="auth-field">
+          <label for="input-password" class="sr-only">Password</label>
+          <input type="password" id="input-password" class="entry-input" placeholder="Password (min 8 characters)" autocomplete="new-password" minlength="8" required>
+        </div>
+
+        <p id="auth-error" class="auth-error" role="alert" hidden></p>
+
+        <button type="submit" id="btn-signup" class="btn btn--submit">Sign up</button>
+      </form>
+
+      <p class="auth-switch">Already have an account? <a href="login.html">Log in</a></p>
+    </div>
+  </main>
+
+</body>
+</html>

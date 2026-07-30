@@ -1,3 +1,57 @@
+/* ── Auth pages (login / signup) ─────────────────────────── */
+.auth-shell {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-lg);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 380px;
+  border: 1px solid var(--border-strong);
+}
+
+.auth-card__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-md);
+}
+
+.auth-card__brand .nav__brand-logo {
+  width: 28px;
+  height: 28px;
+}
+
+.auth-card__title {
+  font-size: 1.6rem;
+  margin-bottom: var(--space-md);
+}
+
+.auth-field {
+  margin-bottom: var(--space-md);
+}
+
+.auth-error {
+  color: var(--color-expense);
+  font-size: 0.85rem;
+  margin-bottom: var(--space-md);
+}
+
+.auth-switch {
+  margin-top: var(--space-md);
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.auth-switch a {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
 /* Screen reader only helper for semantic layout accessibility */
 .sr-only {
   position: absolute;

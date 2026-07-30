@@ -7,6 +7,8 @@ import type { Transaction } from '../../core/types/index.js';
 import { initContactForm } from '../../shared/utils/contact.utils.js';
 import { initNavbar } from '../../shared/utils/nav.utils.js';
 import { initTheme } from '../../shared/utils/theme.utils.js';
+import { requireAuth } from '../../auth/auth.guard.js';
+import { exportRowsToExcel } from '../../shared/utils/export.utils.js';
 
 type Period = 'all' | 'daily' | 'weekly' | 'monthly';
 
@@ -33,6 +35,8 @@ function periodLabel(period: Period): string {
 }
 
 const runInit = () => {
+  if (!requireAuth()) return;
+
   const el = {
     savings:      q('overview-savings'),
     savingsRate:  q('overview-savings-rate'),
@@ -47,9 +51,11 @@ const runInit = () => {
 
   const btn = {
     currency: q('btn-currency-toggle'),
+    export:   q('btn-export'),
   };
 
   let activePeriod: Period = 'monthly';
+  let lastBreakdown: Array<{ name: string; value: number; percent: number }> = [];
   let activeCurrency = read<string>(STORAGE_KEYS.CURRENCY) ?? DEFAULT_CURRENCY;
 
   function applyCurrency(code: string): void {
@@ -70,9 +76,11 @@ const runInit = () => {
     }
   }
 
-  function refresh(): void {
-    const all = repo.getAll();
-    const periodTransactions = applyPeriodFilter(all, activePeriod);
+  let cachedAll: Transaction[] = [];
+  let refreshSeq = 0;
+
+  function render(): void {
+    const periodTransactions = applyPeriodFilter(cachedAll, activePeriod);
 
     const incomeTxs   = filter.byType(periodTransactions, 'income');
     const expenseTxs  = filter.byType(periodTransactions, 'expense');
@@ -105,13 +113,34 @@ const runInit = () => {
       .sort((a, b) => b.value - a.value);
 
     el.breakdownCount.textContent = `${sortedBreakdown.length} categor${sortedBreakdown.length !== 1 ? 'ies' : 'y'}`;
-    
+
+    lastBreakdown = sortedBreakdown;
     renderBreakdown(sortedBreakdown);
 
     const hasData = expenseTxs.length > 0;
     el.empty.classList.toggle('empty-state--hidden', hasData);
     el.empty.setAttribute('aria-hidden', hasData ? 'true' : 'false');
     el.tableWrapper.style.display = hasData ? 'block' : 'none';
+  }
+
+  async function refresh(): Promise<void> {
+    const seq = ++refreshSeq;
+    let all: Transaction[];
+    try {
+      all = await repo.getAll();
+    } catch (err) {
+      console.error('[analytics] failed to load transactions', err);
+      // No dedicated error banner on this page — repurpose the empty-state block.
+      const emptyText = el.empty.querySelector('.empty-state__text');
+      if (emptyText) emptyText.textContent = 'Could not load data — check your connection and try again.';
+      el.empty.classList.remove('empty-state--hidden');
+      el.empty.setAttribute('aria-hidden', 'false');
+      el.tableWrapper.style.display = 'none';
+      return;
+    }
+    if (seq !== refreshSeq) return; // a newer refresh() already landed; drop this stale response
+    cachedAll = all;
+    render();
   }
 
   function renderBreakdown(items: Array<{ name: string; value: number; percent: number }>): void {
@@ -160,7 +189,7 @@ const runInit = () => {
     activeCurrency = activeCurrency === 'CAD' ? 'USD' : 'CAD';
     write(STORAGE_KEYS.CURRENCY, activeCurrency);
     applyCurrency(activeCurrency);
-    refresh();
+    render();
   }
 
   function setActiveTab(period: Period): void {
@@ -170,7 +199,7 @@ const runInit = () => {
       tab.classList.toggle('filter-tab--active', isActive);
       tab.setAttribute('aria-pressed', String(isActive));
     });
-    refresh();
+    render();
   }
 
   document.querySelectorAll<HTMLButtonElement>('.filter-tab').forEach(tab => {
@@ -179,24 +208,35 @@ const runInit = () => {
     });
   });
 
+  function onExport(): void {
+    const rows = lastBreakdown.map(item => ({
+      Category:   item.name,
+      'Total Spent': item.value,
+      Percentage: `${item.percent.toFixed(1)}%`,
+    }));
+    exportRowsToExcel(rows, 'Category Breakdown', 'mishamath-analytics-breakdown');
+  }
+
   btn.currency.addEventListener('click', onCurrencyToggle);
+  btn.export.addEventListener('click', onExport);
 
   initContactForm(showToast);
   initNavbar();
   initTheme();
 
   window.addEventListener('storage', (e) => {
-    if (e.key === STORAGE_KEYS.TRANSACTIONS || e.key === STORAGE_KEYS.CURRENCY) {
-      if (e.key === STORAGE_KEYS.CURRENCY) {
-        activeCurrency = read<string>(STORAGE_KEYS.CURRENCY) ?? DEFAULT_CURRENCY;
-        applyCurrency(activeCurrency);
-      }
-      refresh();
+    if (e.key === STORAGE_KEYS.CURRENCY) {
+      activeCurrency = read<string>(STORAGE_KEYS.CURRENCY) ?? DEFAULT_CURRENCY;
+      applyCurrency(activeCurrency);
+      render();
+    } else if (e.key === STORAGE_KEYS.TRANSACTIONS) {
+      void refresh();
     }
   });
 
   applyCurrency(activeCurrency);
   setActiveTab('monthly');
+  void refresh();
 };
 
 if (document.readyState === 'loading') {

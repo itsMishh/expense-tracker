@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Set monthly spending budgets per category and track how much you've used.">
   <meta http-equiv="Content-Security-Policy"
-    content="default-src 'self'; script-src 'self' 'sha256-vvt4KWwuNr51XfE5m+hzeNEGhiOfZzG97ccfqGsPwvE='; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:;">
+    content="default-src 'self'; script-src 'self' 'sha256-vvt4KWwuNr51XfE5m+hzeNEGhiOfZzG97ccfqGsPwvE='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' http://localhost:8080 http://127.0.0.1:8080;">
   <script src="dist/shared/theme-init.js"></script>
 
   <title>Budget — Mishamath</title>
@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="styles/components.css">
   <link rel="stylesheet" href="styles/utilities.css">
 
+  <script src="vendor/xlsx.mini.min.js"></script>
   <script type="module" src="dist/modules/budget/budget.js"></script>
   <link rel='icon' type='image/svg+xml' href='assets/logo.svg'>
 </head>
@@ -82,8 +83,12 @@
     <div class="page-header">
       <div class="page-header__top">
         <h1 class="page-title">Budget</h1>
-        <button id="btn-currency-toggle" class="btn btn--currency" type="button"
-          aria-label="Toggle currency between CAD and USD" aria-pressed="false">CAD</button>
+        <div class="page-header__actions">
+          <button id="btn-export" class="btn btn--export" type="button"
+            aria-label="Export budget envelopes to Excel">Export</button>
+          <button id="btn-currency-toggle" class="btn btn--currency" type="button"
+            aria-label="Toggle currency between CAD and USD" aria-pressed="false">CAD</button>
+        </div>
       </div>
       <p class="page-subtitle" id="current-period" aria-live="polite"></p>
     </div>
@@ -186,6 +191,7 @@
                   <option value="Clothing">Clothing</option>
                   <option value="Utilities">Utilities</option>
                   <option value="Savings">Savings</option>
+                  <option value="Debt">Debt</option>
                   <option value="Other">Other</option>
                 </select>
               </td>

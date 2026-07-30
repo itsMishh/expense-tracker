@@ -1,14 +1,15 @@
 export const STORAGE_KEYS = {
-  TRANSACTIONS: 'ec_transactions',
-  BUDGETS:      'ec_budgets',
-  CURRENCY:     'ec_currency',
-  AUTH_SESSION: 'ec_auth_session',
+  TRANSACTIONS:      'ec_transactions',
+  BUDGETS:           'ec_budgets',
+  CURRENCY:          'ec_currency',
+  AUTH_SESSION:      'ec_auth_session',
+  CUSTOM_CATEGORIES: 'ec_custom_categories',
 } as const;
 
 export const EXPENSE_CATEGORIES = [
   'Food', 'Transport', 'Housing', 'Health',
   'Entertainment', 'Education', 'Clothing',
-  'Utilities', 'Savings', 'Other',
+  'Utilities', 'Savings', 'Debt', 'Other',
 ] as const;
 
 export const INCOME_CATEGORIES = [
@@ -19,7 +20,7 @@ export const INCOME_CATEGORIES = [
 export const CATEGORIES = [
   'Food', 'Transport', 'Housing', 'Health',
   'Entertainment', 'Education', 'Clothing',
-  'Utilities', 'Savings',
+  'Utilities', 'Savings', 'Debt',
   'Salary', 'Freelance', 'Investments', 'Gifts',
   'Other',
 ] as const;
@@ -38,10 +39,18 @@ export const CURRENCIES = [
 
 export const DEFAULT_CURRENCY = 'CAD';
 
+// Single source of truth for the backend origin. If this changes, also update
+// scripts/sync-csp.js (the CSP connect-src can't read a JS constant — it's
+// static markup — so that script re-derives the meta tag from the same value)
+// and rerun `npm run sync-csp`.
+export const API_ORIGIN = 'http://localhost:8080';
+
 export const PAGES = {
   DASHBOARD: 'index.html',
   EXPENSES:  'expenses.html',
   EARNINGS:  'earnings.html',
   BUDGET:    'budget.html',
   ANALYTICS: 'analytics.html',
+  LOGIN:     'login.html',
+  SIGNUP:    'signup.html',
 } as const;

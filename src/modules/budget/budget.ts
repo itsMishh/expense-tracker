@@ -8,6 +8,8 @@ import type { Budget, Transaction } from '../../core/types/index.js';
 import { initContactForm } from '../../shared/utils/contact.utils.js';
 import { initNavbar } from '../../shared/utils/nav.utils.js';
 import { initTheme } from '../../shared/utils/theme.utils.js';
+import { requireAuth } from '../../auth/auth.guard.js';
+import { exportRowsToExcel } from '../../shared/utils/export.utils.js';
 
 function q<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id) as T | null;
@@ -16,6 +18,8 @@ function q<T extends HTMLElement>(id: string): T {
 }
 
 const runInit = () => {
+  if (!requireAuth()) return;
+
   const el = {
     total:          q('budget-total'),
     spent:          q('budget-spent'),
@@ -41,6 +45,7 @@ const runInit = () => {
   const btn = {
     add:      q('btn-add-budget'),
     currency: q('btn-currency-toggle'),
+    export:   q('btn-export'),
   };
 
   let activeCurrency = read<string>(STORAGE_KEYS.CURRENCY) ?? DEFAULT_CURRENCY;
@@ -64,15 +69,29 @@ const runInit = () => {
     el.errorRow.setAttribute('aria-hidden', 'true');
   }
 
-  function refresh(): void {
-    const budgets = budgetRepo.getAll();
-    const transactions = txRepo.getAll();
-    const currentMonthTxs = filter.thisMonth(transactions);
-    const currentMonthExpenses = filter.byType(currentMonthTxs, 'expense');
+  let cachedMonthExpenses: Transaction[] = [];
+  let refreshSeq = 0;
 
-    renderSummary(budgets, currentMonthExpenses);
-    renderEnvelopes(budgets, currentMonthExpenses);
-    renderBreakdown(currentMonthExpenses);
+  function render(): void {
+    const budgets = budgetRepo.getAll();
+    renderSummary(budgets, cachedMonthExpenses);
+    renderEnvelopes(budgets, cachedMonthExpenses);
+    renderBreakdown(cachedMonthExpenses);
+  }
+
+  async function refresh(): Promise<void> {
+    const seq = ++refreshSeq;
+    let transactions: Transaction[];
+    try {
+      transactions = await txRepo.getAll();
+    } catch (err) {
+      console.error('[budget] failed to load transactions', err);
+      showToast('Could not load transactions — check your connection and try again.');
+      return;
+    }
+    if (seq !== refreshSeq) return; // a newer refresh() already landed; drop this stale response
+    cachedMonthExpenses = filter.byType(filter.thisMonth(transactions), 'expense');
+    render();
   }
 
   function renderSummary(budgets: Budget[], monthExpenses: Transaction[]): void {
@@ -193,7 +212,7 @@ const runInit = () => {
     delBtn.textContent = '✕';
     delBtn.addEventListener('click', () => {
       budgetRepo.remove(b.id);
-      refresh();
+      render(); // budgets are still local (localStorage) — no need to refetch transactions
     });
 
     tdActions.appendChild(delBtn);
@@ -298,7 +317,7 @@ const runInit = () => {
     input.category.value = '';
     input.limit.value = '';
     input.category.focus();
-    refresh();
+    render(); // budgets are still local (localStorage) — no need to refetch transactions
   }
 
   // Wire events
@@ -307,7 +326,23 @@ const runInit = () => {
     activeCurrency = activeCurrency === 'CAD' ? 'USD' : 'CAD';
     write(STORAGE_KEYS.CURRENCY, activeCurrency);
     applyCurrency(activeCurrency);
-    refresh();
+    render(); // formatting-only change — re-render cached data, no refetch
+  });
+
+  btn.export.addEventListener('click', async () => {
+    const budgets = budgetRepo.getAll();
+    const monthExpenses = filter.byType(filter.thisMonth(await txRepo.getAll()), 'expense');
+    const rows = budgets.map(b => {
+      const spent = filter.sum(filter.byCategory(monthExpenses, b.category));
+      return {
+        Category:  b.category,
+        Period:    b.period,
+        Limit:     b.limit,
+        Spent:     spent,
+        Remaining: b.limit - spent,
+      };
+    });
+    exportRowsToExcel(rows, 'Budget Envelopes', 'mishamath-budget-envelopes');
   });
 
   [input.category, input.period, input.limit].forEach(inp => {
@@ -320,12 +355,14 @@ const runInit = () => {
   });
 
   window.addEventListener('storage', (e) => {
-    if (e.key === STORAGE_KEYS.BUDGETS || e.key === STORAGE_KEYS.TRANSACTIONS || e.key === STORAGE_KEYS.CURRENCY) {
-      if (e.key === STORAGE_KEYS.CURRENCY) {
-        activeCurrency = read<string>(STORAGE_KEYS.CURRENCY) ?? DEFAULT_CURRENCY;
-        applyCurrency(activeCurrency);
-      }
-      refresh();
+    if (e.key === STORAGE_KEYS.CURRENCY) {
+      activeCurrency = read<string>(STORAGE_KEYS.CURRENCY) ?? DEFAULT_CURRENCY;
+      applyCurrency(activeCurrency);
+      render(); // formatting-only change — re-render cached data, no refetch
+    } else if (e.key === STORAGE_KEYS.BUDGETS) {
+      render(); // budgets are local — no transaction refetch needed
+    } else if (e.key === STORAGE_KEYS.TRANSACTIONS) {
+      void refresh();
     }
   });
 
@@ -340,7 +377,9 @@ const runInit = () => {
 
   // Toast controls
   let toastTimer: ReturnType<typeof setTimeout> | null = null;
-  function showToast(): void {
+  function showToast(msg = 'Envelope deleted.'): void {
+    const msgEl = el.undoToast.querySelector('.toast__message');
+    if (msgEl) msgEl.textContent = msg;
     if (toastTimer) clearTimeout(toastTimer);
     el.undoToast.classList.remove('toast--hidden');
     el.undoToast.removeAttribute('aria-hidden');
@@ -359,7 +398,7 @@ const runInit = () => {
   // Init
   el.period.textContent = new Date().toLocaleDateString('en-CA', { month: 'long', year: 'numeric' });
   applyCurrency(activeCurrency);
-  refresh();
+  void refresh();
 };
 
 if (document.readyState === 'loading') {

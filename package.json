@@ -5,7 +5,8 @@
   "private": true,
   "scripts": {
     "dev": "tsc --watch",
-    "build": "tsc"
+    "build": "tsc",
+    "sync-csp": "node scripts/sync-csp.js"
   },
   "devDependencies": {
     "typescript": "^5.5.0"
