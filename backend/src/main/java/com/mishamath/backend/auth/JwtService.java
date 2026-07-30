@@ -15,12 +15,21 @@ import java.util.UUID;
 @Component
 public class JwtService {
 
+    private static final String SECRET_TYPE = "JWT_SIGNING_KEY";
+
     private final SecretKey key;
     private final long expirationMillis;
 
     public JwtService(
-            @Value("${app.jwt.secret}") String secret,
+            SigningSecretRepository signingSecretRepository,
             @Value("${app.jwt.expiration-minutes}") long expirationMinutes) {
+        String secret = signingSecretRepository
+            .findFirstBySecretTypeAndActiveTrueOrderByKeyVersionDesc(SECRET_TYPE)
+            .orElseThrow(() -> new IllegalStateException(
+                "No active " + SECRET_TYPE + " row in signing_secrets (customer_master DB). "
+                + "Seed one directly in the database before starting the app — "
+                + "see V2__add_auth_tables.sql."))
+            .getSecretValue();
         this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         this.expirationMillis = expirationMinutes * 60_000L;
     }
