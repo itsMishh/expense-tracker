@@ -4,6 +4,12 @@ node_modules/
 # TypeScript compiled output
 dist/
 
+# Playwright output (reports, traces, screenshots, downloaded browsers)
+test-results/
+playwright-report/
+blob-report/
+.playwright/
+
 # OS files
 .DS_Store
 Thumbs.db
@@ -24,3 +30,6 @@ Thumbs.db
 # Local record of DB scripts run this session — not committed
 dbscripts/
 .claude/
+
+# Personal learning & theory notes — gitignored
+notes/

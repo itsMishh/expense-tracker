@@ -7,7 +7,7 @@
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>3.3.4</version>
+    <version>3.5.16</version>
     <relativePath/>
   </parent>
 
@@ -43,6 +43,14 @@
       <artifactId>postgresql</artifactId>
       <scope>runtime</scope>
     </dependency>
+    <!-- JwtAuthFilter and both datasource configs annotate parameters with
+         org.jspecify.annotations.NonNull. Spring's own APIs are annotated with JSpecify
+         as of Boot 3.5, but it only reaches this project transitively at runtime, so the
+         compile fails without declaring it. Version comes from Boot's dependency management. -->
+    <dependency>
+      <groupId>org.jspecify</groupId>
+      <artifactId>jspecify</artifactId>
+    </dependency>
     <dependency>
       <groupId>org.flywaydb</groupId>
       <artifactId>flyway-core</artifactId>
@@ -71,6 +79,34 @@
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <!-- Integration tests boot the real app against a throwaway Postgres 16
+         container, so they need no hand-prepared local database and run the
+         same way on a clean CI runner. See PostgresTestSupport. -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-testcontainers</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>postgresql</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <!-- TestRestTemplate otherwise falls back to java.net.HttpURLConnection, which
+         intercepts 401 responses to run its own authentication retry and throws
+         HttpRetryException instead of handing back the response. Several tests assert
+         on 401 bodies (a wrong-password login is a normal outcome here), so the tests
+         need a client that treats 401 as just another status. -->
+    <dependency>
+      <groupId>org.apache.httpcomponents.client5</groupId>
+      <artifactId>httpclient5</artifactId>
       <scope>test</scope>
     </dependency>
   </dependencies>

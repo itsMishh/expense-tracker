@@ -2,6 +2,7 @@ package com.mishamath.backend.config;
 
 import jakarta.persistence.EntityManagerFactory;
 import org.flywaydb.core.Flyway;
+import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.jdbc.DataSourceProperties;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -60,7 +61,7 @@ public class CustomerMasterDataSourceConfig {
 
     @Bean
     public PlatformTransactionManager customerMasterTransactionManager(
-            @Qualifier("customerMasterEntityManagerFactory") EntityManagerFactory emf) {
+            @Qualifier("customerMasterEntityManagerFactory") @NonNull EntityManagerFactory emf) {
         return new JpaTransactionManager(emf);
     }
 }

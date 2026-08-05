@@ -6,9 +6,13 @@
   "scripts": {
     "dev": "tsc --watch",
     "build": "tsc",
-    "sync-csp": "node scripts/sync-csp.js"
+    "sync-csp": "node scripts/sync-csp.js",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "e2e:stack": "bash scripts/e2e-stack.sh"
   },
   "devDependencies": {
+    "@playwright/test": "^1.62.1",
     "typescript": "^5.5.0"
   }
 }

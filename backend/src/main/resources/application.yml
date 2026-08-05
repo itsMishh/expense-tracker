@@ -4,20 +4,32 @@ spring:
 
 app:
   datasource:
+    # DB_USER/DB_PASSWORD are the ONE credential pair this project cannot keep in the
+    # database, because they are what opens the database connection in the first place —
+    # every other secret is a signing_secrets row (see the jwt section below).
+    #
+    # The `mishamath` defaults are local-dev only: they match docker-compose.yml's
+    # POSTGRES_USER/POSTGRES_PASSWORD so a fresh clone runs with no configuration, and
+    # they are in git, so they must be treated as public. Any environment reachable from
+    # outside a laptop MUST set DB_USER and DB_PASSWORD to something else — from the
+    # host's secret store (AWS Secrets Manager, Railway/Render/Fly config vars, a
+    # Kubernetes secret), never a committed file and never a .env.
+    #
     # Main application database — transactions and everything else the app owns.
-    # Credentials here bootstrap the DB connection itself, so they can't be fetched
-    # from the DB the way other secrets are (see signing_secrets below).
     main:
-      url: jdbc:postgresql://localhost:5432/mishamath
-      username: mishamath
-      password: mishamath
+      # DB_PORT defaults to 5432 (a native/local Postgres, or the container's own internal
+      # port when DB_HOST=postgres). Override to 5433 to point a native backend run at the
+      # Dockerized Postgres instead — see docker-compose.yml's host port comment.
+      url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/mishamath
+      username: ${DB_USER:mishamath}
+      password: ${DB_PASSWORD:mishamath}
       driver-class-name: org.postgresql.Driver
 
     # Customer Master database — owns login/signup identity, kept separate on purpose.
     customer-master:
-      url: jdbc:postgresql://localhost:5432/customer_master
-      username: mishamath
-      password: mishamath
+      url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/customer_master
+      username: ${DB_USER:mishamath}
+      password: ${DB_PASSWORD:mishamath}
       driver-class-name: org.postgresql.Driver
 
   jwt:

@@ -79,7 +79,7 @@ public class AuthController {
         String password = req.getPassword() == null ? "" : req.getPassword();
 
         Optional<UserEntity> userOpt = userRepo.findByEmail(email);
-        String hashToCheck = userOpt.map(UserEntity::getPasswordHash).orElse(dummyHash);
+        String hashToCheck = userOpt.map(u -> u.getPasswordHash()).orElse(dummyHash);
         boolean passwordMatches = passwordEncoder.matches(password, hashToCheck);
         if (userOpt.isEmpty() || !passwordMatches) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "invalid email or password"));

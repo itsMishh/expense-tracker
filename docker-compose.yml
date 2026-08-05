@@ -1,0 +1,59 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: mishamath-postgres
+    environment:
+      POSTGRES_DB: mishamath
+      # Defaults are local-dev only and are public (they're in git). Both this and the
+      # backend service below read the same two variables, so exporting DB_USER/DB_PASSWORD
+      # — or putting them in a shell profile — re-credentials the whole stack at once.
+      # See application.yml for why this one pair can't live in the database.
+      POSTGRES_USER: ${DB_USER:-mishamath}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-mishamath}
+    ports:
+      # Host port 5433, not 5432 — avoids silently colliding with a native
+      # Postgres install already using the default port on the host machine
+      # (see RUN_PROJECT.md "Why port 5433" for what that collision looks like).
+      # Containers reach this over the internal Docker network on the
+      # standard 5432 regardless — only host-side access (pgAdmin, a native
+      # backend run) needs the 5433 host port.
+      - "5433:5432"
+    volumes:
+      - mishamath_pgdata:/var/lib/postgresql/data
+      - ./backend/init-db:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mishamath"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # First boot only: this will start, run Flyway migrations, then exit —
+  # JwtService requires a JWT_SIGNING_KEY row in signing_secrets (customer_master
+  # DB) that only a human can seed (see RUN_PROJECT.md "First-time JWT secret setup").
+  # Seed that row, then `docker compose up -d backend` again.
+  backend:
+    build:
+      context: ./backend
+    container_name: mishamath-backend
+    environment:
+      DB_HOST: postgres
+      DB_USER: ${DB_USER:-mishamath}
+      DB_PASSWORD: ${DB_PASSWORD:-mishamath}
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: .
+    container_name: mishamath-frontend
+    ports:
+      - "5500:80"
+    depends_on:
+      - backend
+
+volumes:
+  mishamath_pgdata:
+    name: mishamath_pgdata
