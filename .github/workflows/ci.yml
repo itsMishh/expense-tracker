@@ -1,0 +1,111 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# Cancel an in-flight run when new commits land on the same branch/PR.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend (TypeScript)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      # tsc with noEmitOnError is the only type gate this project has —
+      # a failure here means dist/ would have been built from broken source.
+      - name: Type-check and build
+        run: npm run build
+
+      # The CSP meta tags in the HTML pages are generated; if they drift from
+      # the generator the pages ship a stale policy.
+      - name: Check CSP is in sync
+        run: |
+          npm run sync-csp
+          git diff --exit-code -- '*.html' || {
+            echo "::error::CSP meta tags are stale. Run 'npm run sync-csp' and commit."
+            exit 1
+          }
+
+  backend:
+    name: Backend (Maven)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: 21
+          distribution: temurin
+          cache: maven
+
+      # Unit tests plus the integration/API tests, which start their own Postgres
+      # container via Testcontainers (Docker is preinstalled on GitHub runners).
+      - name: Tests
+        working-directory: backend
+        run: mvn -B --no-transfer-progress test
+
+  e2e:
+    name: End-to-end (Playwright)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      # playwright.config.ts's webServer runs scripts/e2e-stack.sh, which builds and
+      # starts the compose stack (Postgres + backend + nginx) and seeds a throwaway
+      # JWT signing key before the first spec runs.
+      - name: Run end-to-end tests
+        run: npm run test:e2e
+
+      - name: Upload report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+
+      - name: Stack logs on failure
+        if: failure()
+        run: docker compose logs --tail 200
+
+  docker:
+    name: Docker images build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+
+      - name: Build backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          push: false

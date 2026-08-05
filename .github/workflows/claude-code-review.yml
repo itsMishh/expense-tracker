@@ -1,0 +1,46 @@
+name: Claude Code Review
+
+on:
+  pull_request:
+    types: [opened, synchronize]
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            Review this pull request and leave inline comments on real problems only.
+            Skip praise, style nits, and restating what the diff does.
+
+            Weight these, in order:
+            1. Auth and tenancy — JWT handling, the `main` vs `customer_master`
+               datasource split, and any path where one tenant could read or write
+               another tenant's rows.
+            2. Secrets — this project keeps app secrets in a DB table seeded by hand.
+               Flag any secret introduced via env var, .env, or a committed file.
+            3. Correctness in date/currency math and CSV import/export, which has
+               been the source of most past bugs (year-less dates, locale formats).
+            4. Flyway migrations — ordering, and whether a migration is destructive
+               or non-reversible.
+            5. CSP: HTML pages carry generated CSP meta tags; flag hand-edits that
+               bypass scripts/sync-csp.js.
+
+            Use `gh pr comment` for the summary and inline review comments for
+            specific lines. If nothing is wrong, say so in one line.
+          claude_args: |
+            --allowed-tools "Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
