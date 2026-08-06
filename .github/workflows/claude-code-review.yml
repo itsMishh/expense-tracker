@@ -6,6 +6,10 @@ on:
 
 jobs:
   review:
+    # Dependabot PRs run with a restricted token that cannot read Actions secrets,
+    # so this job can only fail on them — and a version bump is not what this
+    # review prompt is for. CI still runs on those PRs.
+    if: github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     permissions:
       contents: read

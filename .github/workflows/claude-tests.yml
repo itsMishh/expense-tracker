@@ -8,7 +8,8 @@ on:
 
 jobs:
   write-tests:
-    if: github.event.label.name == 'needs-tests'
+    # Dependabot PRs can't read Actions secrets, so the action would only fail there.
+    if: github.event.label.name == 'needs-tests' && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     permissions:
       contents: write
