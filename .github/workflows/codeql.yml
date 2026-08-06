@@ -12,6 +12,10 @@ on:
 jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
+    # Code scanning needs GitHub Advanced Security on private repos, so uploading
+    # results fails there. Skip rather than run permanently red; this re-enables
+    # itself if the repo is ever made public.
+    if: github.event.repository.visibility == 'public'
     runs-on: ubuntu-latest
     permissions:
       security-events: write

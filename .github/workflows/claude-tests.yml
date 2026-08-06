@@ -1,0 +1,72 @@
+name: Claude Tests
+
+# Opt-in per PR: label it `needs-tests` and Claude writes tests for the diff and
+# pushes them to the branch. Never fires on its own.
+on:
+  pull_request:
+    types: [labeled]
+
+jobs:
+  write-tests:
+    if: github.event.label.name == 'needs-tests'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      id-token: write
+    steps:
+      # The default pull_request checkout is a detached merge ref and can't be
+      # pushed back — check out the head branch by name instead.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: 21
+          distribution: temurin
+          cache: maven
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            Write tests covering the behaviour this PR changes. Tests only — do not
+            touch production code, do not add dependencies, and do not introduce new
+            test infrastructure. Follow the harnesses that already exist:
+
+            - Backend: extend `AbstractIntegrationTest` / `PostgresTestSupport` under
+              `backend/src/test/java/com/mishamath/backend/support/` (Testcontainers
+              spins up Postgres). Mirror the style of `auth/AuthApiTest.java` and
+              `transaction/TransactionApiTest.java`.
+            - Frontend behaviour: Playwright specs in `tests/e2e/`, reusing the
+              helpers in `tests/e2e/helpers.ts`. Mirror `auth.spec.ts` and
+              `transactions.spec.ts`.
+
+            Prioritise the areas that have actually broken before:
+            1. Tenant isolation across the `main` / `customer_master` datasource split —
+               one tenant must never read or write another's rows.
+            2. Date and currency math, including year-less dates and non-US locale
+               formats.
+            3. CSV/Excel import and export round-trips.
+
+            Assertions must be able to fail: assert on real values, not on a call
+            merely completing. If part of the diff is not worth testing or cannot be
+            tested with the existing harness, skip it and say so rather than writing a
+            vacuous test.
+
+            Run the suites you touched to confirm they pass, then commit and push to
+            the PR branch. Finish with `gh pr comment` listing what you added, what you
+            deliberately left uncovered and why, and a reminder that these tests need
+            the same review as production code.
+          claude_args: |
+            --allowed-tools "Bash(mvn test:*),Bash(mvn -B test:*),Bash(npm ci),Bash(npx playwright test:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
