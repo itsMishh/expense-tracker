@@ -18,7 +18,7 @@ jobs:
     steps:
       # The default pull_request checkout is a detached merge ref and can't be
       # pushed back — check out the head branch by name instead.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.ref }}
           fetch-depth: 0
