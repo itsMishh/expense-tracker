@@ -33,3 +33,6 @@ dbscripts/
 
 # Personal learning & theory notes — gitignored
 notes/
+
+# Mentoring curriculum and session log — gitignored
+learning/
