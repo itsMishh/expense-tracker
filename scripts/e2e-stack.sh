@@ -64,9 +64,14 @@ if [ "$($PSQL -d customer_master -tAc \
   fi
   # Passed as a psql variable and quoted with :'key' so the value is never
   # interpolated into SQL text or echoed by the shell.
-  $PSQL -d customer_master -v key="$key" -c \
-    "INSERT INTO signing_secrets (secret_type, key_version, secret_value, active)
-     VALUES ('JWT_SIGNING_KEY', 1, :'key', true)"
+  #
+  # The statement goes in on stdin, not via -c: psql does not expand :variables
+  # in a -c string, so that form fails with a syntax error at the ':'. The
+  # heredoc delimiter is quoted so the shell leaves :'key' for psql to expand.
+  $PSQL -d customer_master -v key="$key" <<'SQL'
+INSERT INTO signing_secrets (secret_type, key_version, secret_value, active)
+VALUES ('JWT_SIGNING_KEY', 1, :'key', true)
+SQL
   unset key
   echo "==> restarting backend now that a key exists"
   $COMPOSE up -d backend
