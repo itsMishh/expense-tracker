@@ -26,6 +26,10 @@ public class JpaSharedConfig {
         return adapter;
     }
 
+    // The EntityManagerFactoryBuilder(JpaVendorAdapter, Map, PersistenceUnitManager)
+    // constructor is deprecated for removal in Spring Boot 4; the build warns about it on
+    // every compile. Replacing it is a prerequisite for the 4.x upgrade Dependabot is
+    // already proposing, and needs both datasource configs changed together.
     @Bean
     public EntityManagerFactoryBuilder entityManagerFactoryBuilder(JpaVendorAdapter jpaVendorAdapter) {
         Map<String, Object> jpaProperties = new HashMap<>();
