@@ -64,18 +64,6 @@ const runInit = () => {
     btn.currency.textContent = match.code;
   }
 
-  function showToast(): void {
-    const undoToast = document.getElementById('undo-toast') as HTMLElement | null;
-    if (undoToast) {
-      undoToast.classList.remove('toast--hidden');
-      undoToast.removeAttribute('aria-hidden');
-      setTimeout(() => {
-        undoToast.classList.add('toast--hidden');
-        undoToast.setAttribute('aria-hidden', 'true');
-      }, 5000);
-    }
-  }
-
   let cachedAll: Transaction[] = [];
   let refreshSeq = 0;
 
@@ -220,7 +208,7 @@ const runInit = () => {
   btn.currency.addEventListener('click', onCurrencyToggle);
   btn.export.addEventListener('click', onExport);
 
-  initContactForm(showToast);
+  initContactForm();
   initNavbar();
   initTheme();
 

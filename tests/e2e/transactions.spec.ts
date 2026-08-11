@@ -51,7 +51,7 @@ test.describe('transactions', () => {
     await row.getByRole('button', { name: /delete/i }).click();
     await expect(page.locator('#transaction-body')).not.toContainText('Mistaken entry');
 
-    await page.click('#btn-undo');
+    await page.getByRole('button', { name: /undo/i }).click();
     await expect(page.locator('#transaction-body')).toContainText('Mistaken entry');
 
     // Undo re-creates the row through the API, so it has to still be there after a reload.

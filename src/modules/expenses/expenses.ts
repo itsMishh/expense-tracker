@@ -8,6 +8,7 @@ import { validate } from '../../shared/utils/validation.utils.js';
 import { STORAGE_KEYS, CURRENCIES, DEFAULT_CURRENCY, EXPENSE_CATEGORIES } from '../../core/constants/constants.js';
 import type { Transaction } from '../../core/types/index.js';
 import { initContactForm } from '../../shared/utils/contact.utils.js';
+import { showToast } from '../../shared/utils/toast.utils.js';
 import { initNavbar } from '../../shared/utils/nav.utils.js';
 import { initTheme } from '../../shared/utils/theme.utils.js';
 import { requireAuth } from '../../auth/auth.guard.js';
@@ -70,7 +71,6 @@ const runInit = () => {
     txBody:      q('transaction-body'),
     txCount:     q('transaction-count'),
     empty:       q('empty-state'),
-    undoToast:   q('undo-toast'),
     errorRow:    q('entry-error-row'),
     errorMsg:    q('entry-error-msg'),
   };
@@ -85,7 +85,6 @@ const runInit = () => {
 
   const btn = {
     add:      q('btn-add'),
-    undo:     q('btn-undo'),
     currency: q('btn-currency-toggle'),
     export:   q('btn-export'),
     import:   q('btn-import'),
@@ -101,21 +100,6 @@ const runInit = () => {
     btn.currency.textContent = match.code;
   }
 
-  let toastTimer: ReturnType<typeof setTimeout> | null = null;
-
-  function showToast(msg = 'Transaction deleted.'): void {
-    const msgEl = el.undoToast.querySelector('.toast__message');
-    if (msgEl) msgEl.textContent = msg;
-    if (toastTimer) clearTimeout(toastTimer);
-    el.undoToast.classList.remove('toast--hidden');
-    el.undoToast.removeAttribute('aria-hidden');
-    toastTimer = setTimeout(hideToast, 5000);
-  }
-
-  function hideToast(): void {
-    el.undoToast.classList.add('toast--hidden');
-    el.undoToast.setAttribute('aria-hidden', 'true');
-  }
 
   function showError(msg: string): void {
     el.errorMsg.textContent = msg;
@@ -156,7 +140,7 @@ const runInit = () => {
       all = await repo.getAll();
     } catch (err) {
       console.error('[expenses] failed to load transactions', err);
-      showToast('Could not load transactions — check your connection and try again.');
+      showToast('Could not load transactions — check your connection and try again.', { variant: 'error' });
       return;
     }
     if (seq !== refreshSeq) return; // a newer refresh() already landed; drop this stale response
@@ -291,7 +275,7 @@ const runInit = () => {
         if (updated) {
           rememberCategory(newCat);
           history.push({ kind: 'update', oldTx });
-          showToast('Transaction updated.');
+          showToast('Transaction updated.', { action: { label: 'Undo', onClick: onUndo } });
           await refresh();
         } else {
           showError('Could not save changes — check your connection and try again.');
@@ -365,12 +349,12 @@ const runInit = () => {
   async function onDelete(id: string): Promise<void> {
     const tx = await repo.remove(id);
     if (!tx) {
-      showToast('Could not delete — check your connection and try again.');
+      showToast('Could not delete — check your connection and try again.', { variant: 'error' });
       return;
     }
     history.push({ kind: 'delete', tx });
     await refresh();
-    showToast();
+    showToast('Transaction deleted.', { action: { label: 'Undo', onClick: onUndo } });
   }
 
   async function onUndo(): Promise<void> {
@@ -383,10 +367,9 @@ const runInit = () => {
       ok = await repo.update(action.oldTx.id, data);
     } else ok = await repo.remove(action.id);
     if (!ok) {
-      showToast('Could not undo — check your connection and try again.');
+      showToast('Could not undo — check your connection and try again.', { variant: 'error' });
       return;
     }
-    hideToast();
     await refresh();
   }
 
@@ -422,7 +405,7 @@ const runInit = () => {
       console.warn('[import] skipped rows:', errors);
       showToast(`Imported ${valid.length}, skipped ${errors.length} row(s) — see console for details.`);
     } else {
-      showToast(`Imported ${valid.length} expense${valid.length === 1 ? '' : 's'}.`);
+      showToast(`Imported ${valid.length} expense${valid.length === 1 ? '' : 's'}.`, { variant: 'success' });
     }
   }
 
@@ -443,7 +426,6 @@ const runInit = () => {
   });
 
   btn.add.addEventListener('click', onAdd);
-  btn.undo.addEventListener('click', onUndo);
   btn.currency.addEventListener('click', onCurrencyToggle);
   btn.export.addEventListener('click', onExport);
   btn.import.addEventListener('click', () => importInput.click());
@@ -455,7 +437,7 @@ const runInit = () => {
     })
   );
 
-  initContactForm(showToast);
+  initContactForm();
   initNavbar();
   initTheme();
 

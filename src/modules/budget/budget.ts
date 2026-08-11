@@ -6,6 +6,7 @@ import { read, write } from '../../data/db/local-storage.js';
 import { STORAGE_KEYS, CURRENCIES, DEFAULT_CURRENCY } from '../../core/constants/constants.js';
 import type { Budget, Transaction } from '../../core/types/index.js';
 import { initContactForm } from '../../shared/utils/contact.utils.js';
+import { showToast } from '../../shared/utils/toast.utils.js';
 import { initNavbar } from '../../shared/utils/nav.utils.js';
 import { initTheme } from '../../shared/utils/theme.utils.js';
 import { requireAuth } from '../../auth/auth.guard.js';
@@ -32,7 +33,6 @@ const runInit = () => {
     breakdownEmpty: q('breakdown-empty'),
     errorRow:       q('entry-error-row'),
     errorMsg:       q('entry-error-msg'),
-    undoToast:      q('undo-toast'),
     statusMsg:      q('budget-status-message'),
   };
 
@@ -86,7 +86,7 @@ const runInit = () => {
       transactions = await txRepo.getAll();
     } catch (err) {
       console.error('[budget] failed to load transactions', err);
-      showToast('Could not load transactions — check your connection and try again.');
+      showToast('Could not load transactions — check your connection and try again.', { variant: 'error' });
       return;
     }
     if (seq !== refreshSeq) return; // a newer refresh() already landed; drop this stale response
@@ -376,23 +376,8 @@ const runInit = () => {
     });
   }
 
-  // Toast controls
-  let toastTimer: ReturnType<typeof setTimeout> | null = null;
-  function showToast(msg = 'Envelope deleted.'): void {
-    const msgEl = el.undoToast.querySelector('.toast__message');
-    if (msgEl) msgEl.textContent = msg;
-    if (toastTimer) clearTimeout(toastTimer);
-    el.undoToast.classList.remove('toast--hidden');
-    el.undoToast.removeAttribute('aria-hidden');
-    toastTimer = setTimeout(hideToast, 5000);
-  }
-  function hideToast(): void {
-    el.undoToast.classList.add('toast--hidden');
-    el.undoToast.setAttribute('aria-hidden', 'true');
-  }
-
   // Contact Form Submission Handler
-  initContactForm(showToast);
+  initContactForm();
   initNavbar();
   initTheme();
 

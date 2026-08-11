@@ -361,45 +361,7 @@ select.entry-select {
   color: var(--color-expense);
 }
 
-/* ── Undo Toast ────────────────────────────────────────── */
-.toast {
-  position: fixed;
-  bottom: var(--space-xl);
-  right: var(--space-xl);
-  z-index: 200;
-  display: flex;
-  align-items: center;
-  gap: var(--space-md);
-  background-color: var(--text-primary);
-  color: var(--bg-card);
-  padding: 0.65rem var(--space-lg);
-  border-radius: var(--radius-sm);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
-  transform: translateY(0);
-  opacity: 1;
-  transition: transform var(--transition-normal), opacity var(--transition-normal);
-}
-
-.toast--hidden {
-  transform: translateY(100px);
-  opacity: 0;
-  pointer-events: none;
-}
-
-.toast__message {
-  font-size: 0.85rem;
-  font-weight: 500;
-}
-
-.toast .btn--ghost {
-  color: var(--bg-card);
-  border-color: rgba(255,255,255,0.25);
-  font-weight: 600;
-}
-
-.toast .btn--ghost:hover {
-  background-color: rgba(255,255,255,0.12);
-}
+/* Toasts now live in a centralized, self-styling helper — see src/shared/utils/toast.utils.ts. */
 
 /* ── Error Row ─────────────────────────────────────────── */
 .entry-error-row td {

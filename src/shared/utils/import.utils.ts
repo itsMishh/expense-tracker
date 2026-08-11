@@ -6,6 +6,7 @@
 // year-less date, or a slash-date that could be MM/DD or DD/MM). Those cases are
 // surfaced to the caller instead of guessed at; see ambiguousDates/needsFormat below.
 import type { NewTransaction, TransactionType } from '../../core/types/index.js';
+import { promptModalInput, promptModalChoice } from './modal.utils.js';
 
 declare const XLSX: {
   read: (data: ArrayBuffer, opts: { type: string }) => {
@@ -196,11 +197,11 @@ function normalizeDate(raw: unknown, yearForShortDates?: number, dateOrder?: Dat
  * Returns null if the user cancels or enters something that isn't a plausible year —
  * callers should treat those rows as skipped in that case, not silently guess.
  */
-export function promptYearForAmbiguousDates(count: number): number | null {
+export async function promptYearForAmbiguousDates(count: number): Promise<number | null> {
   const currentYear = new Date().getFullYear();
   const rows = count === 1 ? 'row has' : 'rows have';
   const them = count === 1 ? 'it' : 'them';
-  const input = window.prompt(
+  const input = await promptModalInput(
     `${count} ${rows} a date with no year (e.g. "Jul 28"). Enter the year to use for ${them}, or Cancel to skip ${them}.`,
     String(currentYear)
   );
@@ -212,19 +213,18 @@ export function promptYearForAmbiguousDates(count: number): number | null {
 
 /**
  * Prompts once for whether ambiguous numeric dates (e.g. "03/04/2026") are Month/Day
- * or Day/Month. Returns null if the user cancels or gives an unrecognized answer.
+ * or Day/Month. Returns null if the user cancels (Escape / click outside).
  */
-export function promptDateOrderForAmbiguousDates(count: number, sample: string): DateOrder | null {
+export function promptDateOrderForAmbiguousDates(count: number, sample: string): Promise<DateOrder | null> {
   const rows = count === 1 ? 'row has' : 'rows have';
-  const input = window.prompt(
+  return promptModalChoice<DateOrder>(
     `${count} ${rows} an ambiguous date like "${sample}" — it could be Month/Day/Year or Day/Month/Year. ` +
-    `Type MDY for Month/Day/Year, or DMY for Day/Month/Year.`,
-    'MDY'
+    `Which order does the file use?`,
+    [
+      { label: 'Month/Day/Year', value: 'MDY', primary: true },
+      { label: 'Day/Month/Year', value: 'DMY' },
+    ]
   );
-  if (input === null) return null;
-  const normalized = input.trim().toUpperCase();
-  if (normalized === 'MDY' || normalized === 'DMY') return normalized;
-  return null;
 }
 
 /**
@@ -245,12 +245,12 @@ export async function resolveAmbiguousImportRows(
   let dateOrder: DateOrder | undefined;
 
   if (first.ambiguousDates.length) {
-    const resolved = promptYearForAmbiguousDates(first.ambiguousDates.length);
+    const resolved = await promptYearForAmbiguousDates(first.ambiguousDates.length);
     if (resolved != null) year = resolved;
   }
   if (first.ambiguousDateOrder.length) {
     const sample = first.ambiguousDateOrder[0].message.match(/"([^"]+)"/)?.[1] ?? '';
-    const resolved = promptDateOrderForAmbiguousDates(first.ambiguousDateOrder.length, sample);
+    const resolved = await promptDateOrderForAmbiguousDates(first.ambiguousDateOrder.length, sample);
     if (resolved != null) dateOrder = resolved;
   }
 
