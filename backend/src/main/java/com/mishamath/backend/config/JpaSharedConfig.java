@@ -1,6 +1,6 @@
 package com.mishamath.backend.config;
 
-import org.springframework.boot.orm.jpa.EntityManagerFactoryBuilder;
+import org.springframework.boot.jpa.EntityManagerFactoryBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.orm.jpa.JpaVendorAdapter;
@@ -31,6 +31,9 @@ public class JpaSharedConfig {
         Map<String, Object> jpaProperties = new HashMap<>();
         // ddl-auto: validate — Flyway owns schema changes, Hibernate just checks it matches.
         jpaProperties.put("hibernate.hbm2ddl.auto", "validate");
-        return new EntityManagerFactoryBuilder(jpaVendorAdapter, jpaProperties, null);
+        // Spring Boot 4 takes the JPA properties as a Function<DataSource, Map> (so they can
+        // vary per datasource) rather than a plain Map; ours are the same for both, so ignore
+        // the datasource and hand back the one map.
+        return new EntityManagerFactoryBuilder(jpaVendorAdapter, dataSource -> jpaProperties, null);
     }
 }

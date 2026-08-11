@@ -7,7 +7,7 @@
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>3.5.16</version>
+    <version>4.1.0</version>
     <relativePath/>
   </parent>
 
@@ -22,7 +22,23 @@
     <!-- jjwt ships as three artifacts (api/impl/jackson) that must stay in lockstep:
          a version skew leaves runtime classes missing. Bump them together here. -->
     <jjwt.version>0.13.0</jjwt.version>
+    <!-- Spring Boot 4.x dropped Testcontainers from its managed dependencies, so the
+         org.testcontainers artifacts below no longer inherit a version. Import the
+         Testcontainers BOM ourselves to keep them aligned from one place. -->
+    <testcontainers.version>1.21.4</testcontainers.version>
   </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>org.testcontainers</groupId>
+        <artifactId>testcontainers-bom</artifactId>
+        <version>${testcontainers.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
 
   <dependencies>
     <dependency>
@@ -102,11 +118,11 @@
       <artifactId>postgresql</artifactId>
       <scope>test</scope>
     </dependency>
-    <!-- TestRestTemplate otherwise falls back to java.net.HttpURLConnection, which
-         intercepts 401 responses to run its own authentication retry and throws
-         HttpRetryException instead of handing back the response. Several tests assert
-         on 401 bodies (a wrong-password login is a normal outcome here), so the tests
-         need a client that treats 401 as just another status. -->
+    <!-- The integration tests' RestTemplate otherwise falls back to
+         java.net.HttpURLConnection, which intercepts 401 responses to run its own
+         authentication retry and throws HttpRetryException instead of handing back the
+         response. Several tests assert on 401 bodies (a wrong-password login is a normal
+         outcome here), so the tests need a client that treats 401 as just another status. -->
     <dependency>
       <groupId>org.apache.httpcomponents.client5</groupId>
       <artifactId>httpclient5</artifactId>

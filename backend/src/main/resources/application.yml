@@ -2,6 +2,11 @@ spring:
   application:
     name: mishamath-backend
 
+  # Flyway is run by hand, one Flyway bean per datasource (see MainDataSourceConfig and
+  # CustomerMasterDataSourceConfig), so Spring's own Flyway autoconfiguration must stay off.
+  flyway:
+    enabled: false
+
 app:
   datasource:
     # DB_USER/DB_PASSWORD are the ONE credential pair this project cannot keep in the

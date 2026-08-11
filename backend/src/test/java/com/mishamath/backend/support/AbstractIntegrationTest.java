@@ -1,13 +1,18 @@
 package com.mishamath.backend.support;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.ClientHttpResponse;
+import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.web.client.DefaultResponseErrorHandler;
+import org.springframework.web.client.RestTemplate;
+import org.springframework.web.util.DefaultUriBuilderFactory;
 
 import java.util.Map;
 import java.util.UUID;
@@ -24,8 +29,30 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 public abstract class AbstractIntegrationTest {
 
-    @Autowired
-    protected TestRestTemplate rest;
+    @Value("${local.server.port}")
+    private int port;
+
+    /**
+     * Spring Boot 4 removed TestRestTemplate, so we build a plain RestTemplate with the
+     * same behaviours the tests relied on: a root URI pointing at the random server port,
+     * the httpclient5 request factory (java.net's HttpURLConnection turns a 401 into an
+     * HttpRetryException, which several tests assert against), and an error handler that
+     * never throws so 4xx/5xx come back as an ordinary ResponseEntity to assert on.
+     */
+    protected RestTemplate rest;
+
+    @BeforeEach
+    void initRestTemplate() {
+        RestTemplate template = new RestTemplate(new HttpComponentsClientHttpRequestFactory());
+        template.setUriTemplateHandler(new DefaultUriBuilderFactory("http://localhost:" + port));
+        template.setErrorHandler(new DefaultResponseErrorHandler() {
+            @Override
+            public boolean hasError(ClientHttpResponse response) {
+                return false;
+            }
+        });
+        this.rest = template;
+    }
 
     @DynamicPropertySource
     static void datasourceProperties(DynamicPropertyRegistry registry) {
