@@ -11,6 +11,12 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      # jjwt ships as api/impl/jackson artifacts that must be bumped in lockstep,
+      # otherwise a partial update leaves runtime classes missing. Keep them in one PR.
+      jjwt:
+        patterns:
+          - "io.jsonwebtoken:*"
 
   - package-ecosystem: github-actions
     directory: /
