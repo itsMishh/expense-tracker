@@ -14,7 +14,7 @@ import { initTheme } from './utils/theme.utils.js';
 import { exportTransactionsToExcel } from './utils/export.utils.js';
 import { getCategoryOptions, rememberCategory } from './utils/category.utils.js';
 import { requireAuth } from '../auth/auth.guard.js';
-import { parseTransactionsFile } from './utils/import.utils.js';
+import { parseTransactionsFile, resolveAmbiguousImportRows } from './utils/import.utils.js';
 import { ICONS } from './utils/icons.utils.js';
 
 type Action =
@@ -26,6 +26,12 @@ export interface PageConfig {
   getTransactions: (all: Transaction[]) => Transaction[];
   countLabel: string;
   periodLabel: string;
+  /** Export every transaction instead of just this page's filtered set (dashboard does this). */
+  exportAll?: boolean;
+  /** Override the Excel filename (no extension). Defaults to `mishamath-<countLabel>`. */
+  exportName?: string;
+  /** Prompt to resolve ambiguous import dates (year-less / MDY-vs-DMY) instead of skipping them. */
+  resolveAmbiguousDates?: boolean;
 }
 
 function q<T extends HTMLElement>(id: string): T {
@@ -401,15 +407,19 @@ export function init(config: PageConfig): void {
     }
 
     async function onExport(): Promise<void> {
-      const txs = config.getTransactions(await repo.getAll());
-      exportTransactionsToExcel(txs, `mishamath-${config.countLabel.replace(/\s+/g, '-')}`);
+      const all = await repo.getAll();
+      const txs = config.exportAll ? all : config.getTransactions(all);
+      exportTransactionsToExcel(txs, config.exportName ?? `mishamath-${config.countLabel.replace(/\s+/g, '-')}`);
     }
 
     async function onImportFile(): Promise<void> {
       const file = importInput.files?.[0];
       if (!file) return;
 
-      const { valid, errors } = await parseTransactionsFile(file);
+      const first = await parseTransactionsFile(file);
+      const { valid, errors } = config.resolveAmbiguousDates
+        ? await resolveAmbiguousImportRows(file, first)
+        : first;
       for (const tx of valid) {
         await repo.add(tx);
         rememberCategory(tx.category);
