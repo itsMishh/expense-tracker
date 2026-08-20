@@ -52,7 +52,9 @@ function getRegion(): HTMLDivElement {
   region.className = 'app-toast__region';
   region.setAttribute('role', 'status');
   region.setAttribute('aria-live', 'polite');
-  region.setAttribute('aria-atomic', 'true');
+  // Not atomic: the region is a container, and atomic=true would make screen readers
+  // re-announce every visible toast each time one is added or removed.
+  region.setAttribute('aria-atomic', 'false');
   document.body.appendChild(region);
   return region;
 }
@@ -107,7 +109,14 @@ export function showToast(message: string, opts: ToastOptions = {}): () => void 
     btn.type = 'button';
     btn.className = 'app-toast__action';
     btn.textContent = action.label;
-    btn.addEventListener('click', () => { action.onClick(); dismiss(); });
+    btn.addEventListener('click', () => {
+      // The toast lingers ~300ms while it animates out, and auto-dismiss can land between
+      // press and handler — without this guard a double-click runs the action twice (two
+      // "Undo" presses on one deleted row restore it twice).
+      if (dismissed) return;
+      action.onClick();
+      dismiss();
+    });
     toast.appendChild(btn);
   }
 

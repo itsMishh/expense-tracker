@@ -15,7 +15,6 @@ import * as repo     from '../data/repositories/transaction.repo.js';
 import * as filter   from '../data/filters/transaction.filter.js';
 import * as currency from './utils/currency.utils.js';
 import { read, write } from '../data/db/local-storage.js';
-import { UndoStack }   from './utils/undo.utils.js';
 import { todayISO, formatDateShort } from './utils/date.utils.js';
 import { validate } from './utils/validation.utils.js';
 import { STORAGE_KEYS, CURRENCIES, DEFAULT_CURRENCY } from '../core/constants/constants.js';
@@ -31,8 +30,11 @@ import { parseTransactionsFile, resolveAmbiguousImportRows } from './utils/impor
 import { ICONS } from './utils/icons.utils.js';
 
 type Period = 'all' | 'daily' | 'weekly' | 'monthly';
-type Action =
-  | { kind: 'create'; id: string }
+
+// An action a toast's "Undo" button can revert. Bound to the specific toast that
+// offered it (by value), so overlapping toasts each undo their own action — never
+// whatever happens to be on top of a shared stack.
+type Undoable =
   | { kind: 'delete'; tx: Transaction }
   | { kind: 'update'; oldTx: Transaction };
 
@@ -106,8 +108,6 @@ export function initSingleTypePage(config: SingleTypePageConfig): void {
       import:   q('btn-import'),
     };
     const importInput = q<HTMLInputElement>('input-import');
-
-    const history = new UndoStack<Action>(10);
 
     let activePeriod: Period = 'monthly';
     let activeCurrency = read<string>(STORAGE_KEYS.CURRENCY) ?? DEFAULT_CURRENCY;
@@ -290,9 +290,8 @@ export function initSingleTypePage(config: SingleTypePageConfig): void {
 
           if (updated) {
             rememberCategory(newCat);
-            history.push({ kind: 'update', oldTx });
-            showToast('Transaction updated.', { action: { label: 'Undo', onClick: onUndo } });
             await refresh();
+            showToast('Transaction updated.', { action: { label: 'Undo', onClick: () => void revert({ kind: 'update', oldTx }) } });
           } else {
             showError('Could not save changes — check your connection and try again.');
           }
@@ -343,16 +342,14 @@ export function initSingleTypePage(config: SingleTypePageConfig): void {
       const err = validate({ desc, amount, date });
       if (err) { showError(err); input.desc.focus(); return; }
 
-      let tx: Transaction;
       try {
-        tx = await repo.add({ description: desc, amount: parseFloat(amount), type: config.txType, category: cat as Transaction['category'], date });
+        await repo.add({ description: desc, amount: parseFloat(amount), type: config.txType, category: cat as Transaction['category'], date });
       } catch (e) {
         console.error(`[${config.logTag}] failed to add transaction`, e);
         showError('Could not save — check your connection and try again.');
         return;
       }
       rememberCategory(cat);
-      history.push({ kind: 'create', id: tx.id });
 
       input.desc.value = '';
       input.amount.value = '';
@@ -367,20 +364,19 @@ export function initSingleTypePage(config: SingleTypePageConfig): void {
         showToast('Could not delete — check your connection and try again.', { variant: 'error' });
         return;
       }
-      history.push({ kind: 'delete', tx });
       await refresh();
-      showToast('Transaction deleted.', { action: { label: 'Undo', onClick: onUndo } });
+      showToast('Transaction deleted.', { action: { label: 'Undo', onClick: () => void revert({ kind: 'delete', tx }) } });
     }
 
-    async function onUndo(): Promise<void> {
-      const action = history.pop();
-      if (!action) return;
+    // Reverts one specific action (the one its toast was created for), not "the last thing".
+    async function revert(action: Undoable): Promise<void> {
       let ok: unknown;
-      if (action.kind === 'delete') ok = await repo.restore(action.tx);
-      else if (action.kind === 'update') {
+      if (action.kind === 'delete') {
+        ok = await repo.restore(action.tx);
+      } else {
         const { id: _id, createdAt: _createdAt, ...data } = action.oldTx;
         ok = await repo.update(action.oldTx.id, data);
-      } else ok = await repo.remove(action.id);
+      }
       if (!ok) {
         showToast('Could not undo — check your connection and try again.', { variant: 'error' });
         return;
@@ -396,31 +392,53 @@ export function initSingleTypePage(config: SingleTypePageConfig): void {
     }
 
     async function onExport(): Promise<void> {
-      const typed = filter.byType(await repo.getAll(), config.txType);
-      const filtered = applyPeriodFilter(typed, activePeriod);
-      exportTransactionsToExcel(filtered, config.exportName);
+      try {
+        const typed = filter.byType(await repo.getAll(), config.txType);
+        const filtered = applyPeriodFilter(typed, activePeriod);
+        exportTransactionsToExcel(filtered, config.exportName);
+      } catch (err) {
+        console.error(`[${config.logTag}] export failed`, err);
+        showToast('Could not export — check your connection and try again.', { variant: 'error' });
+      }
     }
 
     async function onImportFile(): Promise<void> {
       const file = importInput.files?.[0];
       if (!file) return;
 
-      // Forced to config.txType — this page is single-type regardless of what the file's Type column says.
-      const first = await parseTransactionsFile(file, config.txType);
-      const { valid, errors } = await resolveAmbiguousImportRows(file, first, config.txType);
+      try {
+        // Forced to config.txType — this page is single-type regardless of what the file's Type column says.
+        const first = await parseTransactionsFile(file, config.txType);
+        const { valid, errors } = await resolveAmbiguousImportRows(file, first, config.txType);
 
-      for (const tx of valid) {
-        await repo.add(tx);
-        rememberCategory(tx.category);
-      }
-      importInput.value = '';
-      await refresh();
+        // One bad row must not abandon the rest — count what actually landed.
+        let imported = 0;
+        const failed: string[] = [];
+        for (const tx of valid) {
+          try {
+            await repo.add(tx);
+            rememberCategory(tx.category);
+            imported++;
+          } catch (e) {
+            console.error('[import] failed to save row', tx, e);
+            failed.push(tx.description);
+          }
+        }
+        await refresh();
 
-      if (errors.length) {
-        console.warn('[import] skipped rows:', errors);
-        showToast(`Imported ${valid.length}, skipped ${errors.length} row(s) — see console for details.`);
-      } else {
-        showToast(`Imported ${valid.length} ${config.noun}${valid.length === 1 ? '' : 's'}.`, { variant: 'success' });
+        const skipped = errors.length + failed.length;
+        if (skipped) {
+          console.warn('[import] skipped rows:', errors, 'failed to save:', failed);
+          showToast(`Imported ${imported}, skipped ${skipped} row(s) — see console for details.`);
+        } else {
+          showToast(`Imported ${imported} ${config.noun}${imported === 1 ? '' : 's'}.`, { variant: 'success' });
+        }
+      } catch (err) {
+        console.error(`[${config.logTag}] import failed`, err);
+        showToast('Could not read that file — make sure it is a valid .xlsx spreadsheet.', { variant: 'error' });
+      } finally {
+        // Always clear, or re-picking the same file fires no change event and Import looks dead.
+        importInput.value = '';
       }
     }
 

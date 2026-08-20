@@ -72,6 +72,22 @@ function buildModal(message: string, onCancel: () => void): ModalController {
 
   overlay.appendChild(card);
 
+  // Keeps Tab inside the dialog — `aria-modal` alone doesn't stop focus reaching the
+  // page behind the overlay, which is still fully interactive to a keyboard user.
+  const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]),'
+    + ' select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+  function trapTab(e: KeyboardEvent): void {
+    const items = Array.from(card.querySelectorAll<HTMLElement>(FOCUSABLE));
+    if (!items.length) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    const active = document.activeElement as HTMLElement | null;
+    const outside = !active || !card.contains(active);
+    if (e.shiftKey && (outside || active === first)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && (outside || active === last)) { e.preventDefault(); first.focus(); }
+  }
+
   const close = (settle: () => void): void => {
     document.removeEventListener('keydown', onKeydown, true);
     overlay.remove();
@@ -81,6 +97,7 @@ function buildModal(message: string, onCancel: () => void): ModalController {
 
   function onKeydown(e: KeyboardEvent): void {
     if (e.key === 'Escape') { e.preventDefault(); close(onCancel); }
+    else if (e.key === 'Tab') trapTab(e);
   }
   document.addEventListener('keydown', onKeydown, true);
 

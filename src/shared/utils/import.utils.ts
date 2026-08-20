@@ -193,22 +193,28 @@ function normalizeDate(raw: unknown, yearForShortDates?: number, dateOrder?: Dat
 }
 
 /**
- * Prompts once for a single year to apply to every row whose Date has no year.
- * Returns null if the user cancels or enters something that isn't a plausible year —
- * callers should treat those rows as skipped in that case, not silently guess.
+ * Prompts for a single year to apply to every row whose Date has no year, re-asking
+ * (with the reason) if the answer isn't a plausible year. Returns null only if the user
+ * cancels — callers should treat those rows as skipped in that case, not silently guess.
  */
 export async function promptYearForAmbiguousDates(count: number): Promise<number | null> {
   const currentYear = new Date().getFullYear();
   const rows = count === 1 ? 'row has' : 'rows have';
   const them = count === 1 ? 'it' : 'them';
-  const input = await promptModalInput(
-    `${count} ${rows} a date with no year (e.g. "Jul 28"). Enter the year to use for ${them}, or Cancel to skip ${them}.`,
-    String(currentYear)
-  );
-  if (input === null) return null;
-  const year = parseInt(input.trim(), 10);
-  if (!Number.isInteger(year) || String(year) !== input.trim() || year < 1900 || year > currentYear + 1) return null;
-  return year;
+  const ask = `${count} ${rows} a date with no year (e.g. "Jul 28"). Enter the year to use for ${them}, or Cancel to skip ${them}.`;
+
+  let message = ask;
+  let prefill = String(currentYear);
+  // A typo shouldn't be indistinguishable from "skip these rows" — say what was wrong and re-ask.
+  for (;;) {
+    const input = await promptModalInput(message, prefill);
+    if (input === null) return null;
+    const text = input.trim();
+    const year = parseInt(text, 10);
+    if (Number.isInteger(year) && String(year) === text && year >= 1900 && year <= currentYear + 1) return year;
+    message = `"${text}" isn't a year between 1900 and ${currentYear + 1}. ${ask}`;
+    prefill = text;
+  }
 }
 
 /**
