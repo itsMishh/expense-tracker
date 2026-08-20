@@ -1,34 +1,28 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="100%" height="100%">
-  <!-- pennySO — lowercase 'p' drawn as a node network.
-       Keeps the geometric vertex-node language of the original mark; the
-       letterform is the only thing that changed (M -> p). Square viewBox so
-       it works as a favicon without letterboxing. -->
-  <defs>
-    <filter id="neon-glow" x="-25%" y="-25%" width="150%" height="150%">
-      <feGaussianBlur stdDeviation="7" result="blur" />
-      <feMerge>
-        <feMergeNode in="blur" />
-        <feMergeNode in="SourceGraphic" />
-      </feMerge>
-    </filter>
-  </defs>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400"
+     role="img" aria-label="pennySO">
+  <title>pennySO</title>
+  <!-- pennySO mark: a coin (ring + concentric centre dot) whose left tangent
+       descends into the stem of a lowercase 'p'.
 
-  <g filter="url(#neon-glow)"
-     fill="none"
-     stroke="#10b981"
-     stroke-width="34"
-     stroke-linecap="round"
-     stroke-linejoin="round">
+       Vectorised from the supplied lockup artwork; proportions are the traced
+       originals (stroke : ring-radius = 24 : 114, dot radius = 0.27r, descender
+       = 0.51r below the ring). Square viewBox so it works as a favicon without
+       letterboxing, and no blur filter — a glow only survives above ~64px and
+       this has to stay legible at 16px in a browser tab.
 
-    <!-- Stem (with descender) up into the bowl and back -->
-    <polyline points="105,325 105,75 235,75 295,145 235,215 105,215" />
+       The colour is declared once per scheme below. The in-page nav uses its own
+       inline copy of these shapes with stroke="currentColor" so it tracks the
+       theme token directly; this standalone file has no CSS context, so it
+       carries a prefers-color-scheme block instead. -->
+  <style>
+    :root { --mark: #414449; }
+    @media (prefers-color-scheme: dark) { :root { --mark: #f8fafc; } }
+  </style>
 
-    <!-- Vertex nodes -->
-    <circle cx="105" cy="325" r="26" fill="#10b981" stroke="none" />
-    <circle cx="105" cy="75"  r="26" fill="#10b981" stroke="none" />
-    <circle cx="235" cy="75"  r="26" fill="#10b981" stroke="none" />
-    <circle cx="295" cy="145" r="26" fill="#10b981" stroke="none" />
-    <circle cx="235" cy="215" r="26" fill="#10b981" stroke="none" />
-    <circle cx="105" cy="215" r="26" fill="#10b981" stroke="none" />
+  <g fill="none" stroke="var(--mark, #414449)" stroke-width="24" stroke-linecap="butt">
+    <circle cx="200" cy="171" r="114" />
+    <!-- Tangent to the ring at its left extreme, so the join is seamless. -->
+    <line x1="86" y1="171" x2="86" y2="355" />
   </g>
+  <circle cx="200" cy="171" r="31" fill="var(--mark, #414449)" />
 </svg>
