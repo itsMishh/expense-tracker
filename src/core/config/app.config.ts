@@ -16,7 +16,7 @@ export const AppConfig = {
   },
 
   app: {
-    name: "Mishamath",
+    name: "pennySO",
     version: '0.1.0',
   },
 } as const;

@@ -1,7 +1,7 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: mishamath-postgres
+    container_name: pennyso-postgres
     environment:
       POSTGRES_DB: mishamath
       # Defaults are local-dev only and are public (they're in git). Both this and the
@@ -34,7 +34,7 @@ services:
   backend:
     build:
       context: ./backend
-    container_name: mishamath-backend
+    container_name: pennyso-backend
     environment:
       DB_HOST: postgres
       DB_USER: ${DB_USER:-mishamath}
@@ -48,7 +48,7 @@ services:
   frontend:
     build:
       context: .
-    container_name: mishamath-frontend
+    container_name: pennyso-frontend
     ports:
       - "5500:80"
     depends_on:

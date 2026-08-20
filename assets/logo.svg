@@ -1,32 +1,34 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="160 130 530 280" width="100%" height="100%">
-  <rect x="160" y="130" width="530" height="280" fill="none"/>
-  
-  <g transform="translate(130, 60)">
-    <!-- Defs for Glow Filters -->
-    <defs>
-      <filter id="neon-glow" x="-20%" y="-20%" width="140%" height="140%">
-        <feGaussianBlur stdDeviation="6" result="blur" />
-        <feMerge>
-          <feMergeNode in="blur" />
-          <feMergeNode in="SourceGraphic" />
-        </feMerge>
-      </filter>
-    </defs>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="100%" height="100%">
+  <!-- pennySO — lowercase 'p' drawn as a node network.
+       Keeps the geometric vertex-node language of the original mark; the
+       letterform is the only thing that changed (M -> p). Square viewBox so
+       it works as a favicon without letterboxing. -->
+  <defs>
+    <filter id="neon-glow" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="7" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
 
-    <!-- Connecting Network Lines forming 'M' -->
-    <polyline points="50,330 200,90 310,190 420,90 540,250" 
-              fill="none" 
-              stroke="#ffffff" 
-              stroke-width="12" 
-              stroke-linecap="round" 
-              stroke-linejoin="round"
-              filter="url(#neon-glow)"/>
+  <g filter="url(#neon-glow)"
+     fill="none"
+     stroke="#10b981"
+     stroke-width="34"
+     stroke-linecap="round"
+     stroke-linejoin="round">
 
-    <!-- Geometric Vertex Nodes -->
-    <circle cx="50" cy="330" r="16" fill="#ffffff" filter="url(#neon-glow)"/>
-    <circle cx="200" cy="90" r="16" fill="#ffffff" filter="url(#neon-glow)"/>
-    <circle cx="310" cy="190" r="16" fill="#ffffff" filter="url(#neon-glow)"/>
-    <circle cx="420" cy="90" r="16" fill="#ffffff" filter="url(#neon-glow)"/>
-    <circle cx="540" cy="250" r="16" fill="#ffffff" filter="url(#neon-glow)"/>
+    <!-- Stem (with descender) up into the bowl and back -->
+    <polyline points="105,325 105,75 235,75 295,145 235,215 105,215" />
+
+    <!-- Vertex nodes -->
+    <circle cx="105" cy="325" r="26" fill="#10b981" stroke="none" />
+    <circle cx="105" cy="75"  r="26" fill="#10b981" stroke="none" />
+    <circle cx="235" cy="75"  r="26" fill="#10b981" stroke="none" />
+    <circle cx="295" cy="145" r="26" fill="#10b981" stroke="none" />
+    <circle cx="235" cy="215" r="26" fill="#10b981" stroke="none" />
+    <circle cx="105" cy="215" r="26" fill="#10b981" stroke="none" />
   </g>
 </svg>

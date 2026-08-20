@@ -202,7 +202,7 @@ const runInit = () => {
       'Total Spent': item.value,
       Percentage: `${item.percent.toFixed(1)}%`,
     }));
-    exportRowsToExcel(rows, 'Category Breakdown', 'mishamath-analytics-breakdown');
+    exportRowsToExcel(rows, 'Category Breakdown', 'pennyso-analytics-breakdown');
   }
 
   btn.currency.addEventListener('click', onCurrencyToggle);

@@ -29,7 +29,7 @@ export interface PageConfig {
   periodLabel: string;
   /** Export every transaction instead of just this page's filtered set (dashboard does this). */
   exportAll?: boolean;
-  /** Override the Excel filename (no extension). Defaults to `mishamath-<countLabel>`. */
+  /** Override the Excel filename (no extension). Defaults to `pennyso-<countLabel>`. */
   exportName?: string;
   /** Prompt to resolve ambiguous import dates (year-less / MDY-vs-DMY) instead of skipping them. */
   resolveAmbiguousDates?: boolean;
@@ -408,7 +408,7 @@ export function init(config: PageConfig): void {
       try {
         const all = await repo.getAll();
         const txs = config.exportAll ? all : config.getTransactions(all);
-        exportTransactionsToExcel(txs, config.exportName ?? `mishamath-${config.countLabel.replace(/\s+/g, '-')}`);
+        exportTransactionsToExcel(txs, config.exportName ?? `pennyso-${config.countLabel.replace(/\s+/g, '-')}`);
       } catch (err) {
         console.error('[page] export failed', err);
         showToast('Could not export — check your connection and try again.', { variant: 'error' });

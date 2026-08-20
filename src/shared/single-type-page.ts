@@ -43,7 +43,7 @@ export interface SingleTypePageConfig {
   txType: Transaction['type'];
   /** Singular noun for counts and toasts, e.g. 'expense' or 'earning' (pluralized with +'s'). */
   noun: string;
-  /** Excel export filename (no extension), e.g. 'mishamath-expenses'. */
+  /** Excel export filename (no extension), e.g. 'pennyso-expenses'. */
   exportName: string;
   /** Tag used in console messages and missing-element errors, e.g. 'expenses'. */
   logTag: string;

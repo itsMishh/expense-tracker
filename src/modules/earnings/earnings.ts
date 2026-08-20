@@ -14,7 +14,7 @@ function averageEarning(txs: Transaction[]): string {
 initSingleTypePage({
   txType: 'income',
   noun: 'earning',
-  exportName: 'mishamath-earnings',
+  exportName: 'pennyso-earnings',
   logTag: 'earnings',
   secondaryCardId: 'overview-avg',
   computeSecondary: averageEarning,

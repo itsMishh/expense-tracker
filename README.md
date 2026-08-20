@@ -1,4 +1,4 @@
-# Mishamath — Expense Tracker & Budget Manager
+# pennySO — Expense Tracker & Budget Manager
 
 A premium personal finance and envelope budgeting application built from scratch with native browser ES Modules, TypeScript, Vanilla CSS, and a Spring Boot + PostgreSQL backend.
 
@@ -72,7 +72,7 @@ expense-calculator/
 ├── vendor/                    # Locally vendored SheetJS build (CSP-compliant Excel export/import)
 ├── dist/                      # Compiled browser JS (ES Modules)
 └── backend/                   # Spring Boot REST API
-    ├── src/main/java/com/mishamath/backend/
+    ├── src/main/java/com/pennyso/backend/
     │   ├── auth/               # Signup/login, JWT, user entity
     │   ├── config/             # Datasource, security, JPA config
     │   └── transaction/        # Transaction CRUD

@@ -18,7 +18,7 @@ function topCategory(txs: Transaction[]): string {
 initSingleTypePage({
   txType: 'expense',
   noun: 'expense',
-  exportName: 'mishamath-expenses',
+  exportName: 'pennyso-expenses',
   logTag: 'expenses',
   secondaryCardId: 'overview-top-category',
   computeSecondary: topCategory,

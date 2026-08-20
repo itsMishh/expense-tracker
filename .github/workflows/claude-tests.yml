@@ -46,7 +46,7 @@ jobs:
             test infrastructure. Follow the harnesses that already exist:
 
             - Backend: extend `AbstractIntegrationTest` / `PostgresTestSupport` under
-              `backend/src/test/java/com/mishamath/backend/support/` (Testcontainers
+              `backend/src/test/java/com/pennyso/backend/support/` (Testcontainers
               spins up Postgres). Mirror the style of `auth/AuthApiTest.java` and
               `transaction/TransactionApiTest.java`.
             - Frontend behaviour: Playwright specs in `tests/e2e/`, reusing the

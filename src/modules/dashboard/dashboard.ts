@@ -8,6 +8,6 @@ init({
   countLabel:      'this month',
   periodLabel:     new Date().toLocaleDateString('en-CA', { month: 'long', year: 'numeric' }),
   exportAll:       true,                          // dashboard exports every transaction, not just this month
-  exportName:      'mishamath-all-transactions',
+  exportName:      'pennyso-all-transactions',
   resolveAmbiguousDates: true,                    // prompt to resolve year-less / ambiguous import dates
 });

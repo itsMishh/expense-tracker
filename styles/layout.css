@@ -24,8 +24,8 @@ header {
 
 .nav__brand-logo {
   display: block;
-  width: 34px;
-  height: 18px;
+  width: 24px;
+  height: 24px;
   flex-shrink: 0;
   color: var(--text-primary);
   transition: filter var(--transition-fast), color var(--transition-fast);

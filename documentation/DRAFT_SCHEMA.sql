@@ -1,5 +1,5 @@
 -- ============================================================
--- MISHAMATH — DRAFT DATABASE SCHEMA
+-- PENNYSO — DRAFT DATABASE SCHEMA
 -- Derived from documentation/ARCHITECTURAL_DESIGN.md (Sections 3, 4, 5)
 -- and documentation/docs.md (Data Model).
 -- DRAFT ONLY. Not wired as real Flyway migrations. Verify before use.

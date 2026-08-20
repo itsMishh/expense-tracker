@@ -342,7 +342,7 @@ const runInit = () => {
         Remaining: b.limit - spent,
       };
     });
-    exportRowsToExcel(rows, 'Budget Envelopes', 'mishamath-budget-envelopes');
+    exportRowsToExcel(rows, 'Budget Envelopes', 'pennyso-budget-envelopes');
   });
 
   [input.category, input.period, input.limit].forEach(inp => {

@@ -11,11 +11,11 @@
     <relativePath/>
   </parent>
 
-  <groupId>com.mishamath</groupId>
+  <groupId>com.pennyso</groupId>
   <artifactId>backend</artifactId>
   <version>0.1.0</version>
-  <name>mishamath-backend</name>
-  <description>Phase 2 backend scaffold for Mishamath</description>
+  <name>pennyso-backend</name>
+  <description>Phase 2 backend scaffold for pennySO</description>
 
   <properties>
     <java.version>21</java.version>

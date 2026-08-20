@@ -1,6 +1,6 @@
 spring:
   application:
-    name: mishamath-backend
+    name: pennyso-backend
 
   # Flyway is run by hand, one Flyway bean per datasource (see MainDataSourceConfig and
   # CustomerMasterDataSourceConfig), so Spring's own Flyway autoconfiguration must stay off.

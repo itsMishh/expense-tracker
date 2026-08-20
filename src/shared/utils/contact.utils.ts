@@ -30,7 +30,7 @@ export function initContactForm(): void {
     })
       .then((response) => {
         if (response.ok) {
-          showToast('Message sent! Mishamath support will get back to you soon.', { variant: 'success' });
+          showToast('Message sent! pennySO support will get back to you soon.', { variant: 'success' });
           contactForm.reset();
         } else {
           showToast('Failed to send. Please verify Formspree activation.', { variant: 'error' });
