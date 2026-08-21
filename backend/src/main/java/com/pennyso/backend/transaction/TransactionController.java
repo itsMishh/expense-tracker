@@ -1,5 +1,6 @@
 package com.pennyso.backend.transaction;
 
+import com.pennyso.backend.db.DbConstants;
 import com.pennyso.backend.tenant.TenantMemberEntity;
 import com.pennyso.backend.tenant.TenantMemberRepository;
 import jakarta.persistence.EntityManager;
@@ -72,11 +73,9 @@ public class TransactionController {
         return repo.findById(id)
             .filter(tx -> tenantId.equals(tx.getTenantId()))
             .<ResponseEntity<?>>map(tx -> {
-                if (req.getAmount() != null) {
-                    String amountError = validateAmount(req.getAmount());
-                    if (amountError != null) {
-                        return ResponseEntity.badRequest().body(Map.of("error", amountError));
-                    }
+                String validationError = validateForUpdate(req);
+                if (validationError != null) {
+                    return ResponseEntity.badRequest().body(Map.of("error", validationError));
                 }
                 if (req.getDescription() != null) tx.setDescription(req.getDescription().trim());
                 if (req.getAmount() != null) tx.setAmount(req.getAmount());
@@ -134,22 +133,75 @@ public class TransactionController {
 
     private String validateForCreate(TransactionRequest req) {
         if (req.getDescription() == null || req.getDescription().isBlank()) return "description is required";
+        String descriptionError = validateDescription(req.getDescription());
+        if (descriptionError != null) return descriptionError;
         String amountError = validateAmount(req.getAmount());
         if (amountError != null) return amountError;
-        if (req.getType() == null || !(req.getType().equals("income") || req.getType().equals("expense"))) {
-            return "type must be 'income' or 'expense'";
+        if (!DbConstants.TransactionType.isValid(req.getType())) {
+            return "type must be '" + DbConstants.TransactionType.INCOME
+                + "' or '" + DbConstants.TransactionType.EXPENSE + "'";
         }
+        String categoryError = validateCategory(req.getCategory());
+        if (categoryError != null) return categoryError;
         if (req.getDate() == null) return "date is required";
         return null;
     }
 
-    private static final BigDecimal MAX_AMOUNT = new BigDecimal("999999999.99");
+    /**
+     * Merge-patch semantics: only fields actually present in the body are checked,
+     * since a null one means "leave unchanged". Blank-but-present values are still
+     * rejected — clearing a required column is not an update, it is a broken row.
+     */
+    private String validateForUpdate(TransactionRequest req) {
+        if (req.getDescription() != null) {
+            if (req.getDescription().isBlank()) return "description cannot be blank";
+            String descriptionError = validateDescription(req.getDescription());
+            if (descriptionError != null) return descriptionError;
+        }
+        if (req.getAmount() != null) {
+            String amountError = validateAmount(req.getAmount());
+            if (amountError != null) return amountError;
+        }
+        if (req.getType() != null && !DbConstants.TransactionType.isValid(req.getType())) {
+            return "type must be '" + DbConstants.TransactionType.INCOME
+                + "' or '" + DbConstants.TransactionType.EXPENSE + "'";
+        }
+        String categoryError = validateCategory(req.getCategory());
+        if (categoryError != null) return categoryError;
+        return null;
+    }
+
+    private static final BigDecimal MAX_AMOUNT =
+        new BigDecimal(DbConstants.Limits.TRANSACTION_AMOUNT_MAX);
 
     /** Returns an error message if amount is missing/non-positive/out of range, else null. */
     private String validateAmount(BigDecimal amount) {
         if (amount == null) return "amount is required";
         if (amount.signum() <= 0) return "amount must be greater than 0";
         if (amount.compareTo(MAX_AMOUNT) > 0) return "amount is too large";
+        return null;
+    }
+
+    /**
+     * Length is checked against the column width rather than left to the database:
+     * a value past VARCHAR(255) is a bad request, not a server fault, and Postgres
+     * would otherwise reject it as a constraint violation that surfaces as a 500.
+     * Trimmed first, because that is what create/update actually store.
+     */
+    private String validateDescription(String description) {
+        if (description.trim().length() > DbConstants.Limits.TRANSACTION_DESCRIPTION_MAX) {
+            return "description must be " + DbConstants.Limits.TRANSACTION_DESCRIPTION_MAX
+                + " characters or fewer";
+        }
+        return null;
+    }
+
+    /** Same reasoning as validateDescription — category is a free-text column, but a bounded one. */
+    private String validateCategory(String category) {
+        if (category != null && category.length() > DbConstants.Limits.TRANSACTION_CATEGORY_MAX) {
+            return "category must be " + DbConstants.Limits.TRANSACTION_CATEGORY_MAX
+                + " characters or fewer";
+        }
         return null;
     }
 }

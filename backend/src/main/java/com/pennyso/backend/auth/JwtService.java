@@ -1,5 +1,6 @@
 package com.pennyso.backend.auth;
 
+import com.pennyso.backend.db.DbConstants;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -15,7 +16,7 @@ import java.util.UUID;
 @Component
 public class JwtService {
 
-    private static final String SECRET_TYPE = "JWT_SIGNING_KEY";
+    private static final String SECRET_TYPE = DbConstants.SecretType.JWT_SIGNING_KEY;
 
     private final SecretKey key;
     private final long expirationMillis;

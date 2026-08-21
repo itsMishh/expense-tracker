@@ -17,6 +17,8 @@ export const INCOME_CATEGORIES = [
   'Other',
 ] as const;
 
+// Suggestion lists for the category picker, not a closed set — users can type
+// their own (see category.utils.ts). Transaction.category is plain text.
 export const CATEGORIES = [
   'Food', 'Transport', 'Housing', 'Health',
   'Entertainment', 'Education', 'Clothing',
@@ -24,8 +26,6 @@ export const CATEGORIES = [
   'Salary', 'Freelance', 'Investments', 'Gifts',
   'Other',
 ] as const;
-
-export type Category = typeof CATEGORIES[number];
 
 export const BUDGET_THRESHOLDS = {
   WARNING: 75,

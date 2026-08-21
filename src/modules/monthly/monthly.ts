@@ -6,4 +6,7 @@ init({
   getTransactions: (all) => filter.thisMonth(all),
   countLabel:      'this month',
   periodLabel:     new Date().toLocaleDateString('en-CA', { month: 'long', year: 'numeric' }),
+  // Ask which year / date order an ambiguous imported date means, instead of
+  // silently dropping those rows — matches dashboard, expenses and earnings.
+  resolveAmbiguousDates: true,
 });
