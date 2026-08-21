@@ -12,6 +12,10 @@ const CONNECT_SRC_ORIGINS = [
   "'self'",
   'http://localhost:8080',
   'http://127.0.0.1:8080',
+  // The contact form posts here (see src/shared/utils/contact.utils.ts). Without
+  // it the fetch is blocked before it leaves the browser and every submission
+  // fails with the generic connection-error toast.
+  'https://formspree.io',
 ];
 
 const ROOT = path.resolve(__dirname, '..');
