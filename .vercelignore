@@ -1,0 +1,14 @@
+# Server-side and local-only material — never part of the static deploy
+backend/
+dbscripts/
+docker-compose.yml
+Dockerfile
+.dockerignore
+tests/
+playwright.config.ts
+documentation/
+notes/
+learning/
+scripts/
+.github/
+.vscode/
