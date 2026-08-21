@@ -8,6 +8,17 @@ spring:
     enabled: false
 
 app:
+  cors:
+    # Browser origins allowed to call this API. Comma-separated; `*` wildcards are
+    # matched per Spring's allowedOriginPatterns, so `http://localhost:*` covers any
+    # dev port (Live Server, npx serve) and `https://pennyso-*.vercel.app` covers
+    # Vercel's per-branch preview domains.
+    #
+    # The defaults below are local-dev only. Any deployed environment MUST set
+    # CORS_ALLOWED_ORIGINS to its real frontend origin(s) — an HTTPS page cannot call
+    # an HTTP API (mixed content), so deployed values must be https://.
+    allowed-origin-patterns: ${CORS_ALLOWED_ORIGINS:http://localhost:*,http://127.0.0.1:*}
+
   datasource:
     # DB_USER/DB_PASSWORD are the ONE credential pair this project cannot keep in the
     # database, because they are what opens the database connection in the first place —

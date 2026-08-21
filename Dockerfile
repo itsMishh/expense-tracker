@@ -13,4 +13,5 @@ COPY --from=build /app/dist /usr/share/nginx/html/dist
 COPY index.html analytics.html budget.html daily.html earnings.html expenses.html login.html monthly.html signup.html weekly.html /usr/share/nginx/html/
 COPY styles /usr/share/nginx/html/styles
 COPY vendor /usr/share/nginx/html/vendor
+COPY assets /usr/share/nginx/html/assets
 EXPOSE 80
