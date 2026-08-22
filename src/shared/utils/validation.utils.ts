@@ -1,3 +1,5 @@
+import { isRealDate } from './date.utils.js';
+
 function checkDesc(v: string): string | null {
   if (!v.trim())         return 'Description cannot be empty.';
   if (v.length > 120)    return 'Description must be 120 characters or fewer.';
@@ -14,7 +16,7 @@ function checkAmount(v: string): string | null {
 
 function checkDate(v: string): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return 'Date must be in YYYY-MM-DD format.';
-  if (isNaN(new Date(v).getTime()))    return 'Date is not valid.';
+  if (!isRealDate(v))                  return 'Date is not a real calendar date.';
   return null;
 }
 
