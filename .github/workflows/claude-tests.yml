@@ -70,4 +70,4 @@ jobs:
             deliberately left uncovered and why, and a reminder that these tests need
             the same review as production code.
           claude_args: |
-            --allowed-tools "Bash(mvn test:*),Bash(mvn -B test:*),Bash(npm ci),Bash(npx playwright test:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
+            --allowed-tools "Write(backend/src/test/**),Edit(backend/src/test/**),Write(tests/**),Edit(tests/**),Bash(mvn test:*),Bash(mvn -B test:*),Bash(npm ci),Bash(npx playwright test:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
