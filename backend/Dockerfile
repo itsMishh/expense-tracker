@@ -1,5 +1,5 @@
 # Build stage — compile the Spring Boot jar with Maven
-FROM maven:3-eclipse-temurin-26 AS build
+FROM maven:3-eclipse-temurin-27 AS build
 WORKDIR /app
 COPY pom.xml ./
 RUN mvn -B dependency:go-offline
