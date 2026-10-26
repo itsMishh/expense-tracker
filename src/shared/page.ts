@@ -15,6 +15,8 @@ import { getCategoryOptions, rememberCategory } from './utils/category.utils.js'
 import { requireAuth } from '../auth/auth.guard.js';
 import { parseTransactionsFile, resolveAmbiguousImportRows } from './utils/import.utils.js';
 import { ICONS } from './utils/icons.utils.js';
+import { applyPeriodFilter, periodLabel, periodCountLabel, initPeriodTabs, DEFAULT_PERIOD } from './utils/period.utils.js';
+import type { Period } from './utils/period.utils.js';
 
 // An action a toast's "Undo" button can revert. Bound to the specific toast that
 // offered it (by value), so overlapping toasts each undo their own action — never
@@ -24,12 +26,9 @@ type Undoable =
   | { kind: 'update'; oldTx: Transaction };
 
 export interface PageConfig {
-  getTransactions: (all: Transaction[]) => Transaction[];
-  countLabel: string;
-  periodLabel: string;
-  /** Export every transaction instead of just this page's filtered set (dashboard does this). */
+  /** Export every transaction instead of just the visible period (dashboard does this). */
   exportAll?: boolean;
-  /** Override the Excel filename (no extension). Defaults to `pennyso-<countLabel>`. */
+  /** Override the Excel filename (no extension). */
   exportName?: string;
   /** Prompt to resolve ambiguous import dates (year-less / MDY-vs-DMY) instead of skipping them. */
   resolveAmbiguousDates?: boolean;
@@ -55,6 +54,8 @@ export function init(config: PageConfig): void {
       empty:     q('empty-state'),
       errorRow:  q('entry-error-row'),
       errorMsg:  q('entry-error-msg'),
+      subIncome:   q('card-sub-income'),
+      subExpenses: q('card-sub-expenses'),
     };
 
     const input = {
@@ -97,12 +98,17 @@ export function init(config: PageConfig): void {
 
     let cachedAll: Transaction[] = [];
     let refreshSeq = 0;
+    let activePeriod: Period = DEFAULT_PERIOD;
 
     function render(): void {
-      const txs = config.getTransactions(cachedAll);
+      const txs = applyPeriodFilter(cachedAll, activePeriod);
       renderCards(txs);
       renderRows(txs);
-      el.count.textContent = `${txs.length} ${config.countLabel}`;
+      const label = periodCountLabel(activePeriod);
+      el.period.textContent      = periodLabel(activePeriod);
+      el.count.textContent       = `${txs.length} ${label}`;
+      el.subIncome.textContent   = label.charAt(0).toUpperCase() + label.slice(1);
+      el.subExpenses.textContent = el.subIncome.textContent;
       el.empty.classList.toggle('empty-state--hidden', txs.length > 0);
       el.empty.setAttribute('aria-hidden', txs.length > 0 ? 'true' : 'false');
     }
@@ -407,8 +413,8 @@ export function init(config: PageConfig): void {
     async function onExport(): Promise<void> {
       try {
         const all = await repo.getAll();
-        const txs = config.exportAll ? all : config.getTransactions(all);
-        exportTransactionsToExcel(txs, config.exportName ?? `pennyso-${config.countLabel.replace(/\s+/g, '-')}`);
+        const txs = config.exportAll ? all : applyPeriodFilter(all, activePeriod);
+        exportTransactionsToExcel(txs, config.exportName ?? 'pennyso-transactions');
       } catch (err) {
         console.error('[page] export failed', err);
         showToast('Could not export — check your connection and try again.', { variant: 'error' });
@@ -514,9 +520,15 @@ export function init(config: PageConfig): void {
     input.type.addEventListener('change', syncCategoryDropdown);
 
     input.date.value = todayISO();
-    el.period.textContent = config.periodLabel;
     applyCurrency(activeCurrency);
     syncCategoryDropdown();
+
+    // After applyCurrency: this paints the starting tab and runs the first render.
+    initPeriodTabs(activePeriod, (period) => {
+      activePeriod = period;
+      render(); // switching the period filter only needs to re-slice cached data
+    });
+
     void refresh();
   };
 

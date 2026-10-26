@@ -114,6 +114,14 @@
       <p class="page-subtitle" id="current-period" aria-live="polite"></p>
     </div>
 
+    <!-- Period filter tabs -->
+    <div class="filter-bar" role="group" aria-label="Filter by period">
+      <button class="filter-tab" id="filter-all"     data-filter="all"     type="button">All</button>
+      <button class="filter-tab" id="filter-daily"   data-filter="daily"   type="button">Daily</button>
+      <button class="filter-tab" id="filter-weekly"  data-filter="weekly"  type="button">Weekly</button>
+      <button class="filter-tab" id="filter-monthly" data-filter="monthly" type="button">Monthly</button>
+    </div>
+
     <!-- ── Overview Cards ───────────────────────────────── -->
     <section aria-labelledby="overview-heading">
       <h2 id="overview-heading" class="sr-only">Monthly Summary</h2>
@@ -142,7 +150,7 @@
             </svg>
           </div>
           <p class="card__value" id="overview-income" aria-live="polite" aria-atomic="true">$0.00</p>
-          <p class="card__sub">This month</p>
+          <p class="card__sub" id="card-sub-income">This month</p>
         </article>
 
         <article class="card card--expense" role="listitem">
@@ -154,7 +162,7 @@
             </svg>
           </div>
           <p class="card__value" id="overview-expenses" aria-live="polite" aria-atomic="true">$0.00</p>
-          <p class="card__sub">This month</p>
+          <p class="card__sub" id="card-sub-expenses">This month</p>
         </article>
 
       </div>
