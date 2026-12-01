@@ -49,8 +49,7 @@ The application implements **Option 2 (The Minimalist Editorial)** from our desi
 ### Folder Architecture
 ```
 expense-calculator/
-├── index.html                 # Main Dashboard
-├── daily.html / weekly.html   # Period-filtered views
+├── index.html                 # Main Dashboard (with period tabs)
 ├── budget.html                # Budget envelope limits (localStorage)
 ├── expenses.html / earnings.html
 ├── analytics.html
