@@ -76,6 +76,8 @@ flowchart LR
 
 **Records belong to a tenant, not a user.** Every update and delete checks the tenant first, and another account's transaction returns 404, the same as one that doesn't exist. Today each person has one tenant. A shared household account would mean adding a member, not changing the schema.
 
+**The database checks too.** Each request switches to a restricted PostgreSQL role, so row-level security hides other tenants' transactions even if a query in the API forgets to filter them.
+
 **Login doesn't reveal who has an account.** A wrong password and an unknown email return the same message. The API also does the same BCrypt work for both, so response time doesn't give it away either.
 
 **Signing keys never touch git.** They're read from the database at startup, and the API refuses to start without one.
@@ -94,7 +96,6 @@ GitHub Actions runs both on every pull request, along with a type check and buil
 ## What's not done yet
 
 - **Budgets are saved in the browser**, not the database, so they don't follow you to another device.
-- **Row-level security isn't a second safety net yet.** The policy exists, but the app connects as the table owner, and PostgreSQL doesn't apply policies to owners by default. For now, isolation depends on the checks in the API. The fix is a separate, less privileged database role.
 - **Login tokens are kept in `localStorage`** and last 24 hours. I'd move to short-lived tokens with refresh cookies before hosting this for other people.
 - **The front end has no unit tests**, so date and currency logic is only tested through the browser ([#1](https://github.com/itsMishh/expense-tracker/issues/1)).
 

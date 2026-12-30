@@ -119,15 +119,17 @@ public class TransactionController {
     }
 
     /**
-     * Sets the Postgres session variable the `tenant_isolation` RLS policy
-     * (V4__enforce_tenant_id_and_rls.sql) reads via current_setting(). Uses
-     * set_config(..., true) — the `true` (is_local) scopes it to the current
-     * transaction, so it never leaks to the next request that reuses this
-     * pooled connection. Must run inside the same @Transactional method that
-     * performs the tenant-scoped query/write, before that query/write runs.
+     * Puts the current transaction under the `tenant_isolation` RLS policy
+     * (V4__enforce_tenant_id_and_rls.sql). Sets the user id the policy reads, and
+     * switches to `pennyso_app` (V5__app_role_for_rls.sql), because Postgres doesn't
+     * apply policies to the table owner or a superuser. The `true` (is_local) scopes
+     * both to this transaction, so neither leaks to the next request that reuses the
+     * pooled connection. Must run inside the same @Transactional method as the
+     * tenant-scoped query/write, and before it.
      */
     private void applyRlsContext(UUID userId) {
-        em.createNativeQuery("SELECT set_config('app.current_user_id', :uid, true)")
+        em.createNativeQuery(
+                "SELECT set_config('app.current_user_id', :uid, true), set_config('role', 'pennyso_app', true)")
             .setParameter("uid", userId.toString())
             .getSingleResult();
     }
