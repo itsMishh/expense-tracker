@@ -1,115 +1,103 @@
-# pennySO — Expense Tracker & Budget Manager
+# pennySO
 
-A premium personal finance and envelope budgeting application built from scratch with native browser ES Modules, TypeScript, Vanilla CSS, and a Spring Boot + PostgreSQL backend.
+[![CI](https://github.com/itsMishh/expense-tracker/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/itsMishh/expense-tracker/actions/workflows/ci.yml)
 
-> **Note**: Transactions are stored in a self-hosted PostgreSQL database behind a JWT-authenticated Spring Boot API — not a third-party cloud service. Budgets, theme, and currency preference still live in browser `localStorage`. Nothing is sent to any third party except contact-form messages, routed via Formspree.
+A budgeting app that works like envelopes. Give each category a limit, log what you spend, and see which envelopes are running low before they're empty.
 
----
+The back end is a Java 21 and Spring Boot REST API on PostgreSQL. The front end is TypeScript with no framework and no bundler.
 
-## 🎨 Design Philosophy & Themes
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="documentation/screenshots/budget-dark.png">
+  <img src="documentation/screenshots/budget-light.png" alt="The budget page: five envelopes with their limits, amounts spent and progress bars. Entertainment is over its limit and shown in red.">
+</picture>
 
-The application implements **Option 2 (The Minimalist Editorial)** from our design system:
-*   **Worksheet Aesthetic**: Warm Sand low-contrast background (`#f5f4f0`), pure white cards, crisp stone-toned grid separators, and clean *Outfit* sans-serif typography.
-*   **Dual-Theme Switcher**: Fully responsive, persistent light/dark mode switch built using custom CSS properties and a local storage preferences listener.
-*   **Zero Loading Flash (FOUC Prevention)**: Deploys a parser-blocking theme script inside `<head>` to synchronously set the theme class before rendering the body, completely eliminating white-to-black flashes on page loads.
+<sub>Sample data.</sub>
 
----
+[Run it](#run-it) · [How it fits together](#how-it-fits-together) · [Design decisions](#design-decisions) · [Tests](#tests) · [What's not done yet](#whats-not-done-yet)
 
-## 🚀 Key Features
+## What it does
 
-*   **Spreadsheet Data Entry**: Log transactions quickly via worksheet tables. Expenses and earnings are typed contextually.
-*   **Accounts & Auth**: Email/password signup and login, JWT-authenticated API, per-user data isolation.
-*   **Excel Export & Import**: Export any page's transactions to a real `.xlsx` file; re-import that same file format to bulk-add transactions back, with per-row validation errors.
-*   **Custom Categories**: Type a new category on the fly (combobox) — it's remembered for future entries alongside the built-in list.
-*   **Multi-Tab State Sync**: Automatically synchronizes currency choice and budget data across multiple active browser windows via storage listeners.
-*   **Envelope Budgeting**: Set category spending caps with dynamic warning gauges changing color dynamically: green (safe), orange (warning at 75%), and red (over budget at 100%).
-*   **Analytics Dashboard**: Instantly tracks overall net savings, savings rate percentages, and displays category distributions sorted descending with visual ratio indicators.
-*   **100% Mobile Responsive**: 
-    *   **Stacked Mobile Tables**: Converts wide data grids into touch-friendly stacked vertical block cards under `600px`.
-    *   **Hamburger Navigation**: Collapses horizontal tabs into a slide-down absolute drawer menu under `768px` with touch-friendly toggles and outside click detection.
-*   **Secure Contact Routing**: Captures messages on a visual contact card and posts them asynchronously to Formspree via AJAX, preventing page reload.
-*   **Accessible Outlines**: High-contrast outline focus states, visible tab indexes, and skip-to-content links.
+- **Tracks income and expenses** in a table you type straight into, like a spreadsheet, with all-time, daily, weekly and monthly views
+- **Warns you early:** an envelope turns orange at 75% of its limit and red at 100%
+- **Shows where the money goes:** net savings, savings rate and spending by category
+- **Moves data in and out of Excel**, and tells you which rows failed when an import has errors
+- **Undoes deletes**, switches between CAD and USD formatting, and has light and dark themes
 
----
+<details>
+<summary>See the dashboard</summary>
+<br>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="documentation/screenshots/dashboard-dark.png">
+  <img src="documentation/screenshots/dashboard-light.png" alt="The dashboard: balance, income and expenses for the month above a table of transactions.">
+</picture>
+</details>
 
-## 🛠️ Tech Stack & Architecture
+## Run it
 
-**Frontend**
-*   **Structure**: Semantic HTML5 (WCAG 2.1 AA compliant)
-*   **Style**: Vanilla CSS (Variables, Grid, Flexbox, Media Queries)
-*   **Logic**: TypeScript (Targeting ES2020 modules, no bundler)
-*   **Data**: `fetch`-based API client, JWT attached from `localStorage`
-*   **Security**: Content Security Policy (CSP) header tags on all templates
+You need Docker and a Bash shell (Git Bash or WSL on Windows).
 
-**Backend**
-*   **Framework**: Spring Boot 3.3.4 (Java 21)
-*   **Database**: PostgreSQL — two databases on one server: `mishamath` (transactions) and `customer_master` (users), each with its own Flyway migration path
-*   **Auth**: JWT (stateless), passwords hashed with BCrypt
-
-### Folder Architecture
-```
-expense-calculator/
-├── index.html                 # Main Dashboard (with period tabs)
-├── budget.html                # Budget envelope limits (localStorage)
-├── expenses.html / earnings.html
-├── analytics.html
-├── login.html / signup.html
-├── documentation/             # Project documentation, architecture & roadmaps
-│   ├── DESIGN.md
-│   ├── IMPLEMENTATION_PLAN.md
-│   ├── PROJECT_LOG.md
-│   ├── README.md
-│   ├── ROADMAP.md
-│   └── docs.md
-├── src/
-│   ├── core/                  # Core types, constants, page configurations
-│   ├── data/                  # api-client.ts, repositories, filters
-│   ├── auth/                  # auth.service.ts, auth.guard.ts
-│   ├── modules/                # Entry files matching each page template
-│   └── shared/                 # Common utilities (theme, nav, currency, undo, export, import)
-├── styles/                    # globals.css, layout.css, components.css
-├── vendor/                    # Locally vendored SheetJS build (CSP-compliant Excel export/import)
-├── dist/                      # Compiled browser JS (ES Modules)
-└── backend/                   # Spring Boot REST API
-    ├── src/main/java/com/pennyso/backend/
-    │   ├── auth/               # Signup/login, JWT, user entity
-    │   ├── config/             # Datasource, security, JPA config
-    │   └── transaction/        # Transaction CRUD
-    └── src/main/resources/db/migration/  # Flyway SQL, one folder per datasource
+```sh
+git clone https://github.com/itsMishh/expense-tracker.git
+cd expense-tracker
+bash scripts/e2e-stack.sh
 ```
 
----
+Then open <http://localhost:5500/signup.html> and create an account.
 
-## 📦 How to Setup & Run
+The script starts PostgreSQL, the API and the front end, runs the database migrations, and generates a signing key for login tokens. Use it for the first run instead of `docker compose up`, because the API won't start until that key exists.
 
-### 1. Backend — Spring Boot API
-Requires PostgreSQL running locally with two databases: `mishamath` and `customer_master` (see `PROJECT_LOG.md` Decision #28 for why they're separate). Configure connection details in `backend/src/main/resources/application.yml`, then:
-```bash
-cd backend
-mvn spring-boot:run
-```
-The API listens on `http://localhost:8080`. Flyway runs migrations automatically on startup for both datasources.
+To stop everything, run `docker compose down`. Your data stays in a Docker volume.
 
-### 2. Frontend — Compile TypeScript
-Install dependencies and launch the TypeScript compiler (re-compiles automatically on save):
-```bash
-npm install
-npx tsc --watch
+## How it fits together
+
+```mermaid
+flowchart LR
+    B[Browser<br>TypeScript, HTML, CSS] -->|JSON + JWT| A[Spring Boot API]
+    A -->|transactions, tenants| M[(mishamath)]
+    A -->|users, signing keys| C[(customer_master)]
 ```
 
-### 3. Launch Local HTTP Server
-Because the application runs on native browser ES Modules, loading HTML files directly via the file protocol (`file:///path/to/index.html`) will trigger browser CORS restrictions. **You must run the application over a local HTTP server**:
+| Path | What's there |
+|---|---|
+| [`backend/`](backend/src/main/java/com/pennyso/backend) | The API, in packages by feature: `auth`, `tenant`, `transaction` |
+| [`backend/.../db/migration/`](backend/src/main/resources/db/migration) | Flyway migrations, one folder per database |
+| [`src/`](src) | Front end: `modules` has one entry file per page, `data` talks to the API, `shared` has the common pieces |
+| [`tests/e2e/`](tests/e2e) | Playwright tests |
 
-*   **VS Code**: Use the **Live Server** extension and open `index.html`.
-*   **Python**: Run this command in the project root folder:
-    ```bash
-    python -m http.server 5500
-    ```
-    Then navigate to `http://localhost:5500`.
-*   **Node.js**: Use the standard `http-server` package:
-    ```bash
-    npx http-server -p 5500
-    ```
-    Then navigate to `http://localhost:5500`.
+`mishamath` is the project's original name. It lives on as a database name.
 
-Sign up for an account at `/signup.html` before using any of the transaction pages — they redirect to `/login.html` if you're not authenticated.
+**Reading the code?** Start with [`TransactionController`](backend/src/main/java/com/pennyso/backend/transaction/TransactionController.java) and the [tests that try to break it](backend/src/test/java/com/pennyso/backend/transaction/TransactionApiTest.java).
+
+## Design decisions
+
+**Money is stored as exact decimals.** Amounts are `BigDecimal` in Java and `NUMERIC(12, 2)` in PostgreSQL, so nothing is lost to floating-point rounding on the way in or out of the database. The API rejects zero, negative and out-of-range amounts.
+
+**Logins live in their own database.** Emails and password hashes are kept apart from financial data, and each database has its own migrations. The cost is that signup writes to two databases and can't be one transaction, so a half-finished signup is reported as a failure instead of handing back an account that doesn't work.
+
+**Records belong to a tenant, not a user.** Every update and delete checks the tenant first, and another account's transaction returns 404, the same as one that doesn't exist. Today each person has one tenant. A shared household account would mean adding a member, not changing the schema.
+
+**Login doesn't reveal who has an account.** A wrong password and an unknown email return the same message. The API also does the same BCrypt work for both, so response time doesn't give it away either.
+
+**Signing keys never touch git.** They're read from the database at startup, and the API refuses to start without one.
+
+## Tests
+
+| Layer | Covers | Run it |
+|---|---|---|
+| API | JUnit against a real PostgreSQL container: validation, forged tokens, and one account trying to read, change or delete another's data | `cd backend && mvn test` |
+| Browser | Playwright against the full Docker stack: signup, login, adding, undoing, and account isolation | `npm ci`, `npx playwright install chromium`, then `npm run test:e2e` |
+
+The API tests need JDK 21, Maven and Docker. The browser tests need Node.js 20 and Docker.
+
+GitHub Actions runs both on every pull request, along with a type check and builds of both Docker images.
+
+## What's not done yet
+
+- **Budgets are saved in the browser**, not the database, so they don't follow you to another device.
+- **Row-level security isn't a second safety net yet.** The policy exists, but the app connects as the table owner, and PostgreSQL doesn't apply policies to owners by default. For now, isolation depends on the checks in the API. The fix is a separate, less privileged database role.
+- **Login tokens are kept in `localStorage`** and last 24 hours. I'd move to short-lived tokens with refresh cookies before hosting this for other people.
+- **The front end has no unit tests**, so date and currency logic is only tested through the browser ([#1](https://github.com/itsMishh/expense-tracker/issues/1)).
+
+## About
+
+Built by [Misha Punj](https://www.mishapunj.com), working with Claude Code. There's a longer [write-up](https://www.mishapunj.com/projects/pennyso) on my site.
