@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Everything you have and everything you owe, adding up to your net worth.">
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' http://localhost:8080 http://127.0.0.1:8080 https://formspree.io;">
+  <script src="dist/shared/theme-init.js"></script>
+
+  <title>Accounts — pennySO</title>
+
+  <link rel="stylesheet" href="styles/globals.css">
+  <link rel="stylesheet" href="styles/layout.css">
+  <link rel="stylesheet" href="styles/components.css">
+  <link rel="stylesheet" href="styles/utilities.css">
+
+  <script type="module" src="dist/modules/accounts/accounts.js"></script>
+  <link rel='icon' type='image/svg+xml' href='assets/logo.svg'>
+</head>
+
+<body>
+
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header role="banner">
+    <nav class="nav" aria-label="Main navigation">
+      <div class="nav__brand">
+        <svg class="nav__brand-logo" viewBox="0 0 400 400" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="butt" aria-hidden="true">
+          <circle cx="200" cy="171" r="114"></circle>
+          <line x1="86" y1="171" x2="86" y2="355"></line>
+          <circle cx="200" cy="171" r="31" fill="currentColor" stroke="none"></circle>
+        </svg>
+        <span class="nav__title">pennySO</span>
+      </div>
+
+      <!-- Theme toggle button -->
+      <button id="theme-toggle" class="btn btn--theme-toggle" type="button" aria-label="Toggle dark mode" aria-pressed="false">
+        <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="5"></circle>
+          <line x1="12" y1="1" x2="12" y2="3"></line>
+          <line x1="12" y1="21" x2="12" y2="23"></line>
+          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+          <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+          <line x1="1" y1="12" x2="3" y2="12"></line>
+          <line x1="21" y1="12" x2="23" y2="12"></line>
+          <line x1="4.22" y1="19.22" x2="5.64" y2="17.78"></line>
+          <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+        </svg>
+        <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+        </svg>
+      </button>
+
+      <!-- Hamburger toggle button -->
+      <button id="nav-toggle" class="nav__toggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+
+      <ul class="nav__links" role="list">
+        <li><a href="index.html"     class="nav__link">Home</a></li>
+        <li><a href="accounts.html"  class="nav__link nav__link--active" aria-current="page">Accounts</a></li>
+        <li><a href="expenses.html"  class="nav__link">Expenses</a></li>
+        <li><a href="earnings.html"  class="nav__link">Earnings</a></li>
+        <li><a href="budget.html"    class="nav__link">Budget</a></li>
+        <li><a href="analytics.html" class="nav__link">Analytics</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="main-content" tabindex="-1">
+
+    <div class="page-header">
+      <div class="page-header__top">
+        <h1 class="page-title">Accounts</h1>
+        <div class="page-header__actions">
+          <button id="btn-currency-toggle" class="btn btn--currency" type="button"
+            aria-label="Toggle currency between CAD and USD">CAD</button>
+        </div>
+      </div>
+      <p class="page-subtitle">What you have and what you owe</p>
+    </div>
+
+    <section aria-labelledby="overview-heading">
+      <h2 id="overview-heading" class="sr-only">Net worth</h2>
+      <div class="cards" role="list">
+
+        <article class="card card--balance" role="listitem">
+          <h3 class="card__label">Net worth</h3>
+          <p class="card__value" id="overview-net" aria-live="polite" aria-atomic="true">—</p>
+          <p class="card__sub">Have − owe</p>
+        </article>
+
+        <article class="card card--income" role="listitem">
+          <h3 class="card__label">You have</h3>
+          <p class="card__value" id="overview-have" aria-live="polite" aria-atomic="true">—</p>
+          <p class="card__sub">Accounts, investments, cash, other assets</p>
+        </article>
+
+        <article class="card card--expense" role="listitem">
+          <h3 class="card__label">You owe</h3>
+          <p class="card__value" id="overview-owe" aria-live="polite" aria-atomic="true">—</p>
+          <p class="card__sub">Cards, loans, mortgages, other debts</p>
+        </article>
+
+      </div>
+    </section>
+
+    <section aria-labelledby="assets-heading">
+      <div class="section-header">
+        <h2 id="assets-heading">What you have</h2>
+        <p class="section-sub" id="assets-count" aria-live="polite"></p>
+      </div>
+      <div class="table-wrapper" role="region" aria-labelledby="assets-heading" tabindex="0">
+        <table class="expense-table" id="assets-table">
+          <thead>
+            <tr>
+              <th scope="col" class="col-desc">Name</th>
+              <th scope="col" class="col-category">Type</th>
+              <th scope="col" class="col-amount">Balance</th>
+              <th scope="col" class="col-date">Updated</th>
+              <th scope="col" class="col-actions"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody id="assets-body"></tbody>
+          <tfoot>
+            <tr id="assets-empty" hidden><td colspan="5" class="accounts__empty">Nothing here yet. Add your bank accounts, investments, cash and anything else you own.</td></tr>
+            <tr class="entry-row">
+              <td class="col-desc" data-label="Name">
+                <input type="text" id="assets-name" class="entry-input" placeholder="Name, e.g. Main chequing" maxlength="120" autocomplete="off" aria-label="Name of the new account">
+              </td>
+              <td class="col-category" data-label="Type">
+                <input type="text" id="assets-type" class="entry-select" list="assets-types" placeholder="Pick or type" maxlength="50" autocomplete="off" aria-label="Type of the new account">
+                <datalist id="assets-types"></datalist>
+              </td>
+              <td class="col-amount" data-label="Balance">
+                <input type="number" id="assets-balance" class="entry-input entry-input--amount" placeholder="0.00" step="0.01" inputmode="decimal" aria-label="Balance of the new account">
+              </td>
+              <td class="col-date"></td>
+              <td class="col-actions">
+                <button id="assets-add" class="btn btn--add" type="button" aria-label="Add account">＋</button>
+              </td>
+            </tr>
+            <tr id="assets-error-row" class="entry-error-row entry-error-row--hidden" aria-hidden="true">
+              <td colspan="5"><p id="assets-error" class="entry-error" role="alert"></p></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="debts-heading">
+      <div class="section-header">
+        <h2 id="debts-heading">What you owe</h2>
+        <p class="section-sub" id="debts-count" aria-live="polite"></p>
+      </div>
+      <div class="table-wrapper" role="region" aria-labelledby="debts-heading" tabindex="0">
+        <table class="expense-table" id="debts-table">
+          <thead>
+            <tr>
+              <th scope="col" class="col-desc">Name</th>
+              <th scope="col" class="col-category">Type</th>
+              <th scope="col" class="col-amount">Owed</th>
+              <th scope="col" class="col-date">Updated</th>
+              <th scope="col" class="col-actions"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody id="debts-body"></tbody>
+          <tfoot>
+            <tr id="debts-empty" hidden><td colspan="5" class="accounts__empty">Nothing here yet. Add your credit cards, loans, mortgage and anything else you owe.</td></tr>
+            <tr class="entry-row">
+              <td class="col-desc" data-label="Name">
+                <input type="text" id="debts-name" class="entry-input" placeholder="Name, e.g. Car loan" maxlength="120" autocomplete="off" aria-label="Name of the new debt">
+              </td>
+              <td class="col-category" data-label="Type">
+                <input type="text" id="debts-type" class="entry-select" list="debts-types" placeholder="Pick or type" maxlength="50" autocomplete="off" aria-label="Type of the new debt">
+                <datalist id="debts-types"></datalist>
+              </td>
+              <td class="col-amount" data-label="Owed">
+                <input type="number" id="debts-balance" class="entry-input entry-input--amount" placeholder="0.00" step="0.01" inputmode="decimal" aria-label="Owed of the new debt">
+              </td>
+              <td class="col-date"></td>
+              <td class="col-actions">
+                <button id="debts-add" class="btn btn--add" type="button" aria-label="Add debt">＋</button>
+              </td>
+            </tr>
+            <tr id="debts-error-row" class="entry-error-row entry-error-row--hidden" aria-hidden="true">
+              <td colspan="5"><p id="debts-error" class="entry-error" role="alert"></p></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ── Contact Section ────────────────────────────────── -->
+  <section id="contact-section" class="contact-section" aria-labelledby="contact-heading">
+    <div class="contact-card">
+      <h2 id="contact-heading" class="contact-title">Get in Touch</h2>
+      <p class="contact-desc">Have a question or feedback? Send pennySO support directly.</p>
+      <form id="contact-form" class="contact-form">
+        <div class="form-group">
+          <label for="contact-name">Name</label>
+          <input type="text" id="contact-name" class="entry-input" placeholder="Your Name" required>
+        </div>
+        <div class="form-group">
+          <label for="contact-email">Email</label>
+          <input type="email" id="contact-email" class="entry-input" placeholder="you@example.com" required>
+        </div>
+        <div class="form-group">
+          <label for="contact-message">Message</label>
+          <textarea id="contact-message" class="entry-input" rows="3" placeholder="How can we help?" required></textarea>
+        </div>
+        <button type="submit" class="btn btn--add btn--submit">Send Message</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ── Footer ────────────────────────────────────────── -->
+  <footer class="footer" role="contentinfo">
+    <div class="footer__content">
+      <p class="footer__text">© 2026 pennySO. All rights reserved.</p>
+      <div class="footer__links">
+        <a href="#contact-section" class="footer__link">Support</a>
+        <a href="#" class="footer__link" id="btn-privacy-policy">Privacy Policy</a>
+        <a href="#" class="footer__link" id="btn-terms">Terms of Service</a>
+      </div>
+    </div>
+  </footer>
+
+</body>
+</html>

@@ -737,3 +737,31 @@ textarea.entry-input {
   .page-header__top,
   .page-header__actions { flex-wrap: wrap; }
 }
+
+/* ── Accounts ──────────────────────────────────────────── */
+/* The stacked phone layout sets display on every row, which would undo [hidden]. */
+.expense-table tr[hidden] { display: none; }
+
+.expense-table .accounts__empty {
+  color: var(--text-secondary);
+  text-align: center;
+  background: var(--bg-card);
+}
+
+/* One line under the dashboard cards, linking to the Accounts page */
+.net-worth {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-lg);
+  margin-bottom: var(--space-xl);
+  padding: 0.6rem var(--space-md);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+  text-decoration: none;
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+}
+
+.net-worth:hover { background: var(--bg-row-hover); }
+.net-worth span:first-child { font-weight: 600; }

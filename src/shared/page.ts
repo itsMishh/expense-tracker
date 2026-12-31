@@ -1,12 +1,14 @@
 import * as repo     from '../data/repositories/transaction.repo.js';
+import * as accountRepo from '../data/repositories/account.repo.js';
 import * as filter   from '../data/filters/transaction.filter.js';
 import * as currency from '../shared/utils/currency.utils.js';
 import { read, write } from '../data/db/local-storage.js';
 import { todayISO, formatDateShort } from '../shared/utils/date.utils.js';
 import { validate } from '../shared/utils/validation.utils.js';
 import { STORAGE_KEYS, CURRENCIES, DEFAULT_CURRENCY, EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '../core/constants/constants.js';
-import type { Transaction } from '../core/types/index.js';
+import type { Account, Transaction } from '../core/types/index.js';
 import { initContactForm } from './utils/contact.utils.js';
+import { netWorth } from './utils/net-worth.utils.js';
 import { showToast } from './utils/toast.utils.js';
 import { initNavbar } from './utils/nav.utils.js';
 import { initTheme } from './utils/theme.utils.js';
@@ -98,6 +100,8 @@ export function init(config: PageConfig): void {
     }
 
     let cachedAll: Transaction[] = [];
+    /** null while loading, or if loading failed. */
+    let cachedAccounts: Account[] | null = null;
     let refreshSeq = 0;
     let activePeriod: Period = DEFAULT_PERIOD;
 
@@ -105,6 +109,7 @@ export function init(config: PageConfig): void {
       const txs = applyPeriodFilter(cachedAll, activePeriod);
       renderCards(txs);
       renderRows(txs);
+      renderNetWorth(); // follows the currency toggle
       const label = periodCountLabel(activePeriod);
       el.period.textContent      = periodLabel(activePeriod);
       el.count.textContent       = `${txs.length} ${label}`;
@@ -112,6 +117,29 @@ export function init(config: PageConfig): void {
       el.subExpenses.textContent = el.subIncome.textContent;
       el.empty.classList.toggle('empty-state--hidden', txs.length > 0);
       el.empty.setAttribute('aria-hidden', txs.length > 0 ? 'true' : 'false');
+    }
+
+    function renderNetWorth(): void {
+      if (!cachedAccounts) return;
+      const { have, owe, net } = netWorth(cachedAccounts);
+      const parts = cachedAccounts.length
+        ? [`Net worth ${currency.format(net)}`, `You have ${currency.format(have)}`, `You owe ${currency.format(owe)}`]
+        : ['Net worth', 'Add your accounts and debts to see it'];
+      q('net-worth').replaceChildren(...parts.map((text) => {
+        const span = document.createElement('span');
+        span.textContent = text;
+        return span;
+      }));
+    }
+
+    async function loadNetWorth(): Promise<void> {
+      try {
+        cachedAccounts = await accountRepo.getAll();
+        renderNetWorth();
+      } catch (err) {
+        console.error('[page] failed to load accounts', err);
+        q('net-worth').textContent = 'Net worth could not be loaded. Open Accounts to try again.';
+      }
     }
 
     async function refresh(): Promise<void> {
@@ -532,6 +560,7 @@ export function init(config: PageConfig): void {
     });
 
     void refresh();
+    void loadNetWorth();
   };
 
   if (document.readyState === 'loading') {

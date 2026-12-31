@@ -27,6 +27,18 @@ export const CATEGORIES = [
 
 export type Category = typeof CATEGORIES[number];
 
+/** Suggestions only: any other type can be typed in. */
+export const ACCOUNT_TYPES = {
+  asset: [
+    'Chequing', 'Savings', 'Cash', 'TFSA', 'RRSP', 'FHSA', 'RESP', 'Investments',
+    'Crypto', 'Property', 'Vehicle', 'Other',
+  ],
+  debt: [
+    'Credit card', 'Mortgage', 'Auto loan', 'Student loan', 'Line of credit',
+    'Personal loan', 'Taxes owed', 'Other',
+  ],
+} as const;
+
 export const BUDGET_THRESHOLDS = {
   WARNING: 75,
   DANGER:  100,
@@ -49,6 +61,7 @@ export const PAGES = {
   DASHBOARD: 'index.html',
   EXPENSES:  'expenses.html',
   EARNINGS:  'earnings.html',
+  ACCOUNTS:  'accounts.html',
   BUDGET:    'budget.html',
   ANALYTICS: 'analytics.html',
   LOGIN:     'login.html',
