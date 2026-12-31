@@ -20,6 +20,7 @@ The back end is a Java 21 and Spring Boot REST API on PostgreSQL. The front end 
 - **Tracks income and expenses** in a table you type straight into, like a spreadsheet, with all-time, daily, weekly and monthly views
 - **Warns you early:** an envelope turns orange at 75% of its limit and red at 100%
 - **Shows where the money goes:** net savings, savings rate and spending by category
+- **Adds up your net worth** from the accounts, investments, cash and debts you enter, with the date each balance was last updated
 - **Reads credit card statements:** import the PDF from your bank, check the list it found, and add the purchases in one go. The PDF is read in the browser and never uploaded. Purchases you've already added are flagged
 - **Moves data in and out of Excel**, and tells you which rows failed when an import has errors
 - **Undoes deletes**, switches between CAD and USD formatting, and has light and dark themes
@@ -54,13 +55,13 @@ To stop everything, run `docker compose down`. Your data stays in a Docker volum
 ```mermaid
 flowchart LR
     B[Browser<br>TypeScript, HTML, CSS] -->|JSON + JWT| A[Spring Boot API]
-    A -->|transactions, tenants| M[(mishamath)]
+    A -->|transactions, accounts, tenants| M[(mishamath)]
     A -->|users, signing keys| C[(customer_master)]
 ```
 
 | Path | What's there |
 |---|---|
-| [`backend/`](backend/src/main/java/com/pennyso/backend) | The API, in packages by feature: `auth`, `tenant`, `transaction` |
+| [`backend/`](backend/src/main/java/com/pennyso/backend) | The API, in packages by feature: `auth`, `tenant`, `transaction`, `account` |
 | [`backend/.../db/migration/`](backend/src/main/resources/db/migration) | Flyway migrations, one folder per database |
 | [`src/`](src) | Front end: `modules` has one entry file per page, `data` talks to the API, `shared` has the common pieces |
 | [`tests/e2e/`](tests/e2e) | Playwright tests |
@@ -88,7 +89,7 @@ flowchart LR
 | Layer | Covers | Run it |
 |---|---|---|
 | API | JUnit against a real PostgreSQL container: validation, forged tokens, and one account trying to read, change or delete another's data | `cd backend && mvn test` |
-| Browser | Playwright against the full Docker stack: signup, login, adding, undoing, statement import, and account isolation | `npm ci`, `npx playwright install chromium`, then `npm run test:e2e` |
+| Browser | Playwright against the full Docker stack: signup, login, adding, undoing, statement import, accounts and debts, and account isolation | `npm ci`, `npx playwright install chromium`, then `npm run test:e2e` |
 
 The API tests need JDK 21, Maven and Docker. The browser tests need Node.js 20 and Docker.
 
@@ -105,11 +106,10 @@ GitHub Actions runs both on every pull request, along with a type check and buil
 
 Roughly in this order:
 
-1. **Accounts and debts:** bank accounts, investments such as a TFSA, cash and other assets, plus credit cards, loans and mortgages, adding up to a net worth
-2. **Fixed monthly bills** with an amount and an approximate date, showing what's coming up and what's left after it
-3. **Budgets in the database**, then **shared households:** invite a partner, and see who paid
-4. **Automatic bank connections**, which need a bank-data provider and secure hosting first
-5. **AI features**, still to be scoped
+1. **Fixed monthly bills** with an amount and an approximate date, showing what's coming up and what's left after it
+2. **Budgets in the database**, then **shared households:** invite a partner, and see who paid
+3. **Automatic bank connections**, which need a bank-data provider and secure hosting first
+4. **AI features**, still to be scoped
 
 ## About
 
