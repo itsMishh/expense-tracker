@@ -14,6 +14,7 @@ import { exportTransactionsToExcel } from './utils/export.utils.js';
 import { getCategoryOptions, rememberCategory } from './utils/category.utils.js';
 import { requireAuth } from '../auth/auth.guard.js';
 import { parseTransactionsFile, resolveAmbiguousImportRows } from './utils/import.utils.js';
+import { importStatement, isPdf } from './statement/import-statement.js';
 import { ICONS } from './utils/icons.utils.js';
 import { applyPeriodFilter, periodLabel, periodCountLabel, initPeriodTabs, DEFAULT_PERIOD } from './utils/period.utils.js';
 import type { Period } from './utils/period.utils.js';
@@ -426,6 +427,7 @@ export function init(config: PageConfig): void {
       if (!file) return;
 
       try {
+        if (isPdf(file)) { await importStatement(file, refresh); return; }
         const first = await parseTransactionsFile(file);
         const { valid, errors } = config.resolveAmbiguousDates
           ? await resolveAmbiguousImportRows(file, first)
@@ -455,7 +457,7 @@ export function init(config: PageConfig): void {
         }
       } catch (err) {
         console.error('[page] import failed', err);
-        showToast('Could not read that file — make sure it is a valid .xlsx spreadsheet.', { variant: 'error' });
+        showToast('Could not read that file — make sure it is a valid spreadsheet or statement.', { variant: 'error' });
       } finally {
         // Always clear, or re-picking the same file fires no change event and Import looks dead.
         importInput.value = '';

@@ -27,6 +27,7 @@ import { requireAuth } from '../auth/auth.guard.js';
 import { exportTransactionsToExcel } from './utils/export.utils.js';
 import { getCategoryOptions, rememberCategory } from './utils/category.utils.js';
 import { parseTransactionsFile, resolveAmbiguousImportRows } from './utils/import.utils.js';
+import { importStatement, isPdf } from './statement/import-statement.js';
 import { ICONS } from './utils/icons.utils.js';
 import { applyPeriodFilter, periodLabel, initPeriodTabs, DEFAULT_PERIOD } from './utils/period.utils.js';
 import type { Period } from './utils/period.utils.js';
@@ -392,6 +393,7 @@ export function initSingleTypePage(config: SingleTypePageConfig): void {
       if (!file) return;
 
       try {
+        if (config.txType === 'expense' && isPdf(file)) { await importStatement(file, refresh); return; }
         // Forced to config.txType — this page is single-type regardless of what the file's Type column says.
         const first = await parseTransactionsFile(file, config.txType);
         const { valid, errors } = await resolveAmbiguousImportRows(file, first, config.txType);
@@ -420,7 +422,7 @@ export function initSingleTypePage(config: SingleTypePageConfig): void {
         }
       } catch (err) {
         console.error(`[${config.logTag}] import failed`, err);
-        showToast('Could not read that file — make sure it is a valid .xlsx spreadsheet.', { variant: 'error' });
+        showToast('Could not read that file — make sure it is a valid spreadsheet or statement.', { variant: 'error' });
       } finally {
         // Always clear, or re-picking the same file fires no change event and Import looks dead.
         importInput.value = '';

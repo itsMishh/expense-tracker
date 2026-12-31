@@ -86,13 +86,13 @@
       <div class="page-header__top">
         <h1 class="page-title">Dashboard</h1>
         <div class="page-header__actions">
-          <input type="file" id="input-import" class="sr-only" accept=".xlsx,.xls">
+          <input type="file" id="input-import" class="sr-only" accept=".pdf,.xlsx,.xls">
           <button
             id="btn-import"
             class="btn btn--export"
             type="button"
-            aria-label="Import transactions from Excel">
-            Import
+            aria-label="Import a card statement (PDF) or an Excel file">
+            Import PDF or Excel
           </button>
           <button
             id="btn-export"
@@ -264,7 +264,7 @@
       <!-- Empty state: shown when no transactions exist -->
       <div id="empty-state" class="empty-state empty-state--hidden" aria-hidden="true">
         <p class="empty-state__text">Zero expenses today? Either you stayed inside, or you forgot to track that iced latte.</p>
-        <p class="empty-state__hint">Start typing in the row above ↑</p>
+        <p class="empty-state__hint">Start typing in the row above ↑, or import a card statement (PDF)</p>
       </div>
 
     </section>
