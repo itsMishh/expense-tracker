@@ -748,7 +748,7 @@ textarea.entry-input {
   background: var(--bg-card);
 }
 
-/* One line under the dashboard cards, linking to the Accounts page */
+/* One line each under the dashboard cards, linking to the Accounts and Bills pages */
 .net-worth {
   display: flex;
   flex-wrap: wrap;
@@ -765,3 +765,49 @@ textarea.entry-input {
 
 .net-worth:hover { background: var(--bg-row-hover); }
 .net-worth span:first-child { font-weight: 600; }
+/* Consecutive lines read as one box. */
+.net-worth:has(+ .net-worth) { margin-bottom: 0; border-bottom: none; }
+
+/* ── Bills ─────────────────────────────────────────────── */
+.bills__name   { width: 24%; }
+.bills__day    { width: 14%; }
+.bills__status { width: 32%; }
+.bills__paid   { width: 10%; }
+.bills__status--overdue { font-weight: 600; color: var(--color-expense); }
+.bills__status--today   { font-weight: 600; }
+.expense-table .tx-row--paid td { color: var(--text-secondary); }
+
+.bills__missed {
+  display: block;
+  margin-top: var(--space-xs);
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.bills__missed .btn { margin-left: var(--space-xs); }
+
+.bills__check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: 24px;
+  cursor: pointer;
+}
+
+.bills__check input { width: 18px; height: 18px; accent-color: var(--color-accent); }
+
+.bills__note {
+  margin: calc(-1 * var(--space-md)) 0 var(--space-xl);
+  max-width: 70ch;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.bills__note a { color: inherit; }
+
+@media (max-width: 600px) {
+  .bills .entry-row .bills__status,
+  .bills .entry-row .bills__paid { display: none; }
+  .bills .tx-row td > * { text-align: right; }
+}

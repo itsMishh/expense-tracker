@@ -6,3 +6,4 @@ export type { TransactionType, Transaction, NewTransaction } from './transaction
 export type { BudgetPeriod, Budget, NewBudget, BudgetStatus } from './budget.types.js';
 export type { User, UserRole, AuthSession } from './user.types.js';
 export type { Account, AccountKind, NewAccount } from './account.types.js';
+export type { Bill, NewBill } from './bill.types.js';

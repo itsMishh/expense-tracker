@@ -62,6 +62,7 @@ export const PAGES = {
   EXPENSES:  'expenses.html',
   EARNINGS:  'earnings.html',
   ACCOUNTS:  'accounts.html',
+  BILLS:     'bills.html',
   BUDGET:    'budget.html',
   ANALYTICS: 'analytics.html',
   LOGIN:     'login.html',
