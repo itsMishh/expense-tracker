@@ -1,15 +1,20 @@
 package com.pennyso.backend.transaction;
 
 import com.pennyso.backend.support.AbstractIntegrationTest;
+import com.pennyso.backend.support.PostgresTestSupport;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.HttpMethod.DELETE;
@@ -21,7 +26,7 @@ import static org.springframework.http.HttpMethod.PUT;
  * /api/transactions over real HTTP: CRUD, validation, and — the part that matters most —
  * that one account cannot reach another account's rows. Tenant scoping here is enforced in
  * three separate places (the tenant-scoped query, the ownership filter on update/delete,
- * and the RLS session variable), and a mistake in any of them is invisible until a second
+ * and the RLS policy), and a mistake in any of them is invisible until a second
  * user exists, which is precisely what these tests set up.
  */
 class TransactionApiTest extends AbstractIntegrationTest {
@@ -265,5 +270,46 @@ class TransactionApiTest extends AbstractIntegrationTest {
         @SuppressWarnings("unchecked")
         Map<String, Object> aliceRow = (Map<String, Object>) aliceList.getBody().get(0);
         assertThat(aliceRow).containsEntry("description", "Groceries");
+    }
+
+    /**
+     * The tests above would still pass if only the controller checked tenants. This one
+     * skips the controller: it queries as the app's role with no tenant filter, so the
+     * RLS policy is the only thing that can hide the row.
+     */
+    @Test
+    void theDatabaseItselfHidesOtherTenantsRows() throws Exception {
+        UUID txId = UUID.fromString((String) createValid(newUserToken()).getBody().get("id"));
+
+        try (Connection c = PostgresTestSupport.connect("mishamath")) {
+            UUID owner;
+            try (PreparedStatement ps = c.prepareStatement("SELECT user_id FROM transactions WHERE id = ?")) {
+                ps.setObject(1, txId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    assertThat(rs.next()).isTrue();
+                    owner = rs.getObject(1, UUID.class);
+                }
+            }
+
+            assertThat(rowsVisibleTo(c, owner, txId)).isEqualTo(1);
+            assertThat(rowsVisibleTo(c, UUID.randomUUID(), txId)).isZero();
+        }
+    }
+
+    private static int rowsVisibleTo(Connection c, UUID userId, UUID txId) throws Exception {
+        c.setAutoCommit(false);
+        try (PreparedStatement context = c.prepareStatement(
+                 "SELECT set_config('app.current_user_id', ?, true), set_config('role', 'pennyso_app', true)");
+             PreparedStatement count = c.prepareStatement("SELECT count(*) FROM transactions WHERE id = ?")) {
+            context.setString(1, userId.toString());
+            context.execute();
+            count.setObject(1, txId);
+            try (ResultSet rs = count.executeQuery()) {
+                rs.next();
+                return rs.getInt(1);
+            }
+        } finally {
+            c.rollback();
+        }
     }
 }
