@@ -1,7 +1,7 @@
 {
   "name": "expense-calculator",
   "version": "0.1.0",
-  "description": "Personal expense tracker and budgeting tool. Client-side, TypeScript, no framework.",
+  "description": "pennySO: envelope budgeting app. Framework-free TypeScript front end for a Spring Boot API.",
   "private": true,
   "scripts": {
     "dev": "tsc --watch",

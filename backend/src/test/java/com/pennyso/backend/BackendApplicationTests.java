@@ -52,7 +52,7 @@ class BackendApplicationTests extends AbstractIntegrationTest {
         // database empty while the app still starts, so assert each one really ran.
         assertThat(appliedMigrations("mishamath"))
             .as("main DB migrations")
-            .contains("1", "2", "3", "4");
+            .contains("1", "2", "3", "4", "5");
         assertThat(appliedMigrations("customer_master"))
             .as("customer_master DB migrations")
             .contains("1", "2", "3");
