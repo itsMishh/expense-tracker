@@ -1,5 +1,5 @@
 {
-  "name": "expense-calculator",
+  "name": "pennyso",
   "version": "0.1.0",
   "description": "pennySO: envelope budgeting app. Framework-free TypeScript front end for a Spring Boot API.",
   "private": true,
