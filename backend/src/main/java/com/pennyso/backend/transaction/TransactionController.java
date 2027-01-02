@@ -1,10 +1,7 @@
 package com.pennyso.backend.transaction;
 
 import com.pennyso.backend.db.DbConstants;
-import com.pennyso.backend.tenant.TenantMemberEntity;
-import com.pennyso.backend.tenant.TenantMemberRepository;
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.PersistenceContext;
+import com.pennyso.backend.tenant.TenantContext;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -21,22 +18,17 @@ import java.util.UUID;
 public class TransactionController {
 
     private final TransactionRepository repo;
-    private final TenantMemberRepository tenantMemberRepo;
+    private final TenantContext tenantContext;
 
-    @PersistenceContext(unitName = "main")
-    private EntityManager em;
-
-    public TransactionController(TransactionRepository repo, TenantMemberRepository tenantMemberRepo) {
+    public TransactionController(TransactionRepository repo, TenantContext tenantContext) {
         this.repo = repo;
-        this.tenantMemberRepo = tenantMemberRepo;
+        this.tenantContext = tenantContext;
     }
 
     @GetMapping
     @Transactional("mainTransactionManager")
     public List<TransactionEntity> getAll(Authentication auth) {
-        UUID uid = userId(auth);
-        applyRlsContext(uid);
-        return repo.findByTenantIdOrderByCreatedAtDesc(resolveTenantId(uid));
+        return repo.findByTenantIdOrderByCreatedAtDesc(tenantContext.enter(auth).tenantId());
     }
 
     @PostMapping
@@ -47,13 +39,11 @@ public class TransactionController {
             return ResponseEntity.badRequest().body(Map.of("error", validationError));
         }
 
-        UUID uid = userId(auth);
-        applyRlsContext(uid);
-        UUID tenantId = resolveTenantId(uid);
+        TenantContext.Scope scope = tenantContext.enter(auth);
 
         TransactionEntity tx = new TransactionEntity();
-        tx.setUserId(uid);
-        tx.setTenantId(tenantId);
+        tx.setUserId(scope.userId());
+        tx.setTenantId(scope.tenantId());
         tx.setDescription(req.getDescription().trim());
         tx.setAmount(req.getAmount());
         tx.setType(req.getType());
@@ -67,9 +57,7 @@ public class TransactionController {
     @PutMapping("/{id}")
     @Transactional("mainTransactionManager")
     public ResponseEntity<?> update(@PathVariable UUID id, @RequestBody TransactionRequest req, Authentication auth) {
-        UUID uid = userId(auth);
-        applyRlsContext(uid);
-        UUID tenantId = resolveTenantId(uid);
+        UUID tenantId = tenantContext.enter(auth).tenantId();
         return repo.findById(id)
             .filter(tx -> tenantId.equals(tx.getTenantId()))
             .<ResponseEntity<?>>map(tx -> {
@@ -90,9 +78,7 @@ public class TransactionController {
     @DeleteMapping("/{id}")
     @Transactional("mainTransactionManager")
     public ResponseEntity<?> delete(@PathVariable UUID id, Authentication auth) {
-        UUID uid = userId(auth);
-        applyRlsContext(uid);
-        UUID tenantId = resolveTenantId(uid);
+        UUID tenantId = tenantContext.enter(auth).tenantId();
         return repo.findById(id)
             .filter(tx -> tenantId.equals(tx.getTenantId()))
             .map(tx -> {
@@ -100,35 +86,6 @@ public class TransactionController {
                 return ResponseEntity.ok(tx);
             })
             .orElseGet(() -> ResponseEntity.notFound().build());
-    }
-
-    private UUID userId(Authentication auth) {
-        return (UUID) auth.getPrincipal();
-    }
-
-    /**
-     * V1 assumes exactly one tenant per user (see TenantMemberRepository).
-     * Throws if a user somehow has none — should only happen for accounts
-     * that predate tenant provisioning; there's no automatic backfill yet.
-     */
-    private UUID resolveTenantId(UUID userId) {
-        return tenantMemberRepo.findFirstByUserId(userId)
-            .map(TenantMemberEntity::getTenantId)
-            .orElseThrow(() -> new IllegalStateException("no tenant provisioned for user " + userId));
-    }
-
-    /**
-     * Sets the Postgres session variable the `tenant_isolation` RLS policy
-     * (V4__enforce_tenant_id_and_rls.sql) reads via current_setting(). Uses
-     * set_config(..., true) — the `true` (is_local) scopes it to the current
-     * transaction, so it never leaks to the next request that reuses this
-     * pooled connection. Must run inside the same @Transactional method that
-     * performs the tenant-scoped query/write, before that query/write runs.
-     */
-    private void applyRlsContext(UUID userId) {
-        em.createNativeQuery("SELECT set_config('app.current_user_id', :uid, true)")
-            .setParameter("uid", userId.toString())
-            .getSingleResult();
     }
 
     private String validateForCreate(TransactionRequest req) {

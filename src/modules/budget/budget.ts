@@ -3,6 +3,7 @@ import * as txRepo     from '../../data/repositories/transaction.repo.js';
 import * as filter     from '../../data/filters/transaction.filter.js';
 import * as currency   from '../../shared/utils/currency.utils.js';
 import { read, write } from '../../data/db/local-storage.js';
+import { scopedKey } from '../../data/db/scoped-storage.js';
 import { STORAGE_KEYS, CURRENCIES, DEFAULT_CURRENCY, BUDGET_THRESHOLDS } from '../../core/constants/constants.js';
 import type { Budget, Transaction } from '../../core/types/index.js';
 import { initContactForm } from '../../shared/utils/contact.utils.js';
@@ -388,7 +389,7 @@ const runInit = () => {
       activeCurrency = read<string>(STORAGE_KEYS.CURRENCY) ?? DEFAULT_CURRENCY;
       applyCurrency(activeCurrency);
       render(); // formatting-only change — re-render cached data, no refetch
-    } else if (e.key === STORAGE_KEYS.BUDGETS) {
+    } else if (e.key === scopedKey(STORAGE_KEYS.BUDGETS)) {
       render(); // budgets are local — no transaction refetch needed
     }
   });

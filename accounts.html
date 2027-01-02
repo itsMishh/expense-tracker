@@ -4,20 +4,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="View and add this week's income and expenses.">
+  <meta name="description" content="Everything you have and everything you owe, adding up to your net worth.">
   <meta http-equiv="Content-Security-Policy"
     content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' http://localhost:8080 http://127.0.0.1:8080 https://formspree.io;">
   <script src="dist/shared/theme-init.js"></script>
 
-  <title>Weekly — pennySO</title>
+  <title>Accounts — pennySO</title>
 
   <link rel="stylesheet" href="styles/globals.css">
   <link rel="stylesheet" href="styles/layout.css">
   <link rel="stylesheet" href="styles/components.css">
   <link rel="stylesheet" href="styles/utilities.css">
 
-  <script src="vendor/xlsx-js-style.min.js"></script>
-  <script type="module" src="dist/modules/weekly/weekly.js"></script>
+  <script type="module" src="dist/modules/accounts/accounts.js"></script>
   <link rel='icon' type='image/svg+xml' href='assets/logo.svg'>
 </head>
 
@@ -64,7 +63,9 @@
       </button>
 
       <ul class="nav__links" role="list">
-        <li><a href="index.html"     class="nav__link nav__link--active" aria-current="page">Home</a></li>
+        <li><a href="index.html"     class="nav__link">Home</a></li>
+        <li><a href="accounts.html"  class="nav__link nav__link--active" aria-current="page">Accounts</a></li>
+        <li><a href="bills.html"     class="nav__link">Bills</a></li>
         <li><a href="expenses.html"  class="nav__link">Expenses</a></li>
         <li><a href="earnings.html"  class="nav__link">Earnings</a></li>
         <li><a href="budget.html"    class="nav__link">Budget</a></li>
@@ -77,106 +78,123 @@
 
     <div class="page-header">
       <div class="page-header__top">
-        <h1 class="page-title">Weekly</h1>
+        <h1 class="page-title">Accounts</h1>
         <div class="page-header__actions">
-          <input type="file" id="input-import" class="sr-only" accept=".xlsx,.xls">
-          <button id="btn-import" class="btn btn--export" type="button"
-            aria-label="Import transactions from Excel">Import</button>
-          <button id="btn-export" class="btn btn--export" type="button"
-            aria-label="Export this week's transactions to Excel">Export</button>
           <button id="btn-currency-toggle" class="btn btn--currency" type="button"
-            aria-label="Toggle currency between CAD and USD" aria-pressed="false">CAD</button>
+            aria-label="Toggle currency between CAD and USD">CAD</button>
         </div>
       </div>
-      <p class="page-subtitle" id="current-period" aria-live="polite"></p>
+      <p class="page-subtitle">What you have and what you owe</p>
     </div>
 
     <section aria-labelledby="overview-heading">
-      <h2 id="overview-heading" class="sr-only">Weekly Summary</h2>
+      <h2 id="overview-heading" class="sr-only">Net worth</h2>
       <div class="cards" role="list">
+
         <article class="card card--balance" role="listitem">
-          <h3 class="card__label">Balance</h3>
-          <p class="card__value" id="overview-balance" aria-live="polite" aria-atomic="true">$0.00</p>
-          <p class="card__sub">Income − Expenses</p>
+          <h3 class="card__label">Net worth</h3>
+          <p class="card__value" id="overview-net" aria-live="polite" aria-atomic="true">—</p>
+          <p class="card__sub">Have − owe</p>
         </article>
+
         <article class="card card--income" role="listitem">
-          <h3 class="card__label">Income</h3>
-          <p class="card__value" id="overview-income" aria-live="polite" aria-atomic="true">$0.00</p>
-          <p class="card__sub">This week</p>
+          <h3 class="card__label">You have</h3>
+          <p class="card__value" id="overview-have" aria-live="polite" aria-atomic="true">—</p>
+          <p class="card__sub">Accounts, investments, cash, other assets</p>
         </article>
+
         <article class="card card--expense" role="listitem">
-          <h3 class="card__label">Expenses</h3>
-          <p class="card__value" id="overview-expenses" aria-live="polite" aria-atomic="true">$0.00</p>
-          <p class="card__sub">This week</p>
+          <h3 class="card__label">You owe</h3>
+          <p class="card__value" id="overview-owe" aria-live="polite" aria-atomic="true">—</p>
+          <p class="card__sub">Cards, loans, mortgages, other debts</p>
         </article>
+
       </div>
     </section>
 
-    <section aria-labelledby="transactions-heading">
+    <section aria-labelledby="assets-heading">
       <div class="section-header">
-        <h2 id="transactions-heading">This Week's Transactions</h2>
-        <p class="section-sub" id="transaction-count" aria-live="polite">0 this week</p>
+        <h2 id="assets-heading">What you have</h2>
+        <p class="section-sub" id="assets-count" aria-live="polite"></p>
       </div>
-
-      <div class="table-wrapper" role="region" aria-label="Weekly transaction table" tabindex="0">
-        <table class="expense-table" id="transaction-table">
+      <div class="table-wrapper" role="region" aria-labelledby="assets-heading" tabindex="0">
+        <table class="expense-table" id="assets-table">
           <thead>
             <tr>
-              <th scope="col" class="col-desc">Description</th>
-              <th scope="col" class="col-amount">Amount</th>
-              <th scope="col" class="col-type">Type</th>
-              <th scope="col" class="col-category">Category <span class="optional-label">(optional)</span></th>
-              <th scope="col" class="col-date">Date</th>
+              <th scope="col" class="col-desc">Name</th>
+              <th scope="col" class="col-category">Type</th>
+              <th scope="col" class="col-amount">Balance</th>
+              <th scope="col" class="col-date">Updated</th>
               <th scope="col" class="col-actions"><span class="sr-only">Actions</span></th>
             </tr>
           </thead>
-          <tbody id="transaction-body"></tbody>
+          <tbody id="assets-body"></tbody>
           <tfoot>
-            <tr id="new-entry-row" class="entry-row" aria-label="Add new transaction">
-              <td class="col-desc">
-                <label for="input-desc" class="sr-only">Description</label>
-                <input type="text" id="input-desc" class="entry-input"
-                  placeholder="Description…" maxlength="120" autocomplete="off" aria-required="true">
+            <tr id="assets-empty" hidden><td colspan="5" class="accounts__empty">Nothing here yet. Add your bank accounts, investments, cash and anything else you own.</td></tr>
+            <tr class="entry-row">
+              <td class="col-desc" data-label="Name">
+                <input type="text" id="assets-name" class="entry-input" placeholder="Name, e.g. Main chequing" maxlength="120" autocomplete="off" aria-label="Name of the new account">
               </td>
-              <td class="col-amount">
-                <label for="input-amount" class="sr-only">Amount</label>
-                <input type="number" id="input-amount" class="entry-input entry-input--amount"
-                  placeholder="0.00" min="0.01" max="999999.99" step="0.01" aria-required="true">
+              <td class="col-category" data-label="Type">
+                <input type="text" id="assets-type" class="entry-select" list="assets-types" placeholder="Pick or type" maxlength="50" autocomplete="off" aria-label="Type of the new account">
+                <datalist id="assets-types"></datalist>
               </td>
-              <td class="col-type">
-                <label for="input-type" class="sr-only">Type</label>
-                <select id="input-type" class="entry-select" aria-required="true">
-                  <option value="expense">Expense</option>
-                  <option value="income">Income</option>
-                </select>
+              <td class="col-amount" data-label="Balance">
+                <input type="number" id="assets-balance" class="entry-input entry-input--amount" placeholder="0.00" step="0.01" inputmode="decimal" aria-label="Balance of the new account">
               </td>
-              <td class="col-category">
-                <label for="input-category" class="sr-only">Category (optional)</label>
-                <input type="text" id="input-category" class="entry-select" list="input-category-options"
-                  autocomplete="off" placeholder="Category (type or pick)">
-                <datalist id="input-category-options"></datalist>
-              </td>
-              <td class="col-date">
-                <label for="input-date" class="sr-only">Date</label>
-                <input type="date" id="input-date" class="entry-input entry-input--date" aria-required="true">
-              </td>
+              <td class="col-date"></td>
               <td class="col-actions">
-                <button id="btn-add" class="btn btn--add" type="button"
-                  aria-label="Add transaction (or press Enter)">＋</button>
+                <button id="assets-add" class="btn btn--add" type="button" aria-label="Add account">＋</button>
               </td>
             </tr>
-            <tr id="entry-error-row" class="entry-error-row entry-error-row--hidden" aria-hidden="true">
-              <td colspan="6">
-                <p id="entry-error-msg" class="entry-error" role="alert"></p>
-              </td>
+            <tr id="assets-error-row" class="entry-error-row entry-error-row--hidden" aria-hidden="true">
+              <td colspan="5"><p id="assets-error" class="entry-error" role="alert"></p></td>
             </tr>
           </tfoot>
         </table>
       </div>
+    </section>
 
-      <div id="empty-state" class="empty-state empty-state--hidden" aria-hidden="true">
-        <p class="empty-state__text">No transactions this week yet.</p>
-        <p class="empty-state__hint">Start typing in the row above ↑</p>
+    <section aria-labelledby="debts-heading">
+      <div class="section-header">
+        <h2 id="debts-heading">What you owe</h2>
+        <p class="section-sub" id="debts-count" aria-live="polite"></p>
+      </div>
+      <div class="table-wrapper" role="region" aria-labelledby="debts-heading" tabindex="0">
+        <table class="expense-table" id="debts-table">
+          <thead>
+            <tr>
+              <th scope="col" class="col-desc">Name</th>
+              <th scope="col" class="col-category">Type</th>
+              <th scope="col" class="col-amount">Owed</th>
+              <th scope="col" class="col-date">Updated</th>
+              <th scope="col" class="col-actions"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody id="debts-body"></tbody>
+          <tfoot>
+            <tr id="debts-empty" hidden><td colspan="5" class="accounts__empty">Nothing here yet. Add your credit cards, loans, mortgage and anything else you owe.</td></tr>
+            <tr class="entry-row">
+              <td class="col-desc" data-label="Name">
+                <input type="text" id="debts-name" class="entry-input" placeholder="Name, e.g. Car loan" maxlength="120" autocomplete="off" aria-label="Name of the new debt">
+              </td>
+              <td class="col-category" data-label="Type">
+                <input type="text" id="debts-type" class="entry-select" list="debts-types" placeholder="Pick or type" maxlength="50" autocomplete="off" aria-label="Type of the new debt">
+                <datalist id="debts-types"></datalist>
+              </td>
+              <td class="col-amount" data-label="Owed">
+                <input type="number" id="debts-balance" class="entry-input entry-input--amount" placeholder="0.00" step="0.01" inputmode="decimal" aria-label="Owed of the new debt">
+              </td>
+              <td class="col-date"></td>
+              <td class="col-actions">
+                <button id="debts-add" class="btn btn--add" type="button" aria-label="Add debt">＋</button>
+              </td>
+            </tr>
+            <tr id="debts-error-row" class="entry-error-row entry-error-row--hidden" aria-hidden="true">
+              <td colspan="5"><p id="debts-error" class="entry-error" role="alert"></p></td>
+            </tr>
+          </tfoot>
+        </table>
       </div>
     </section>
 
@@ -214,7 +232,6 @@
         <a href="#" class="footer__link" id="btn-privacy-policy">Privacy Policy</a>
         <a href="#" class="footer__link" id="btn-terms">Terms of Service</a>
       </div>
-      <p class="footer__security">🔒 Secured with local sandboxed storage. No data ever leaves your device.</p>
     </div>
   </footer>
 

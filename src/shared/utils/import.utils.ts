@@ -8,6 +8,7 @@
 import type { NewTransaction, TransactionType } from '../../core/types/index.js';
 import { DB_LIMITS } from '../../core/constants/db.constants.js';
 import { promptModalInput, promptModalChoice } from './modal.utils.js';
+import { isRealDate } from './date.utils.js';
 
 declare const XLSX: {
   read: (data: ArrayBuffer, opts: { type: string }) => {
@@ -154,40 +155,52 @@ type DateResult =
   | { kind: 'needsDateOrder' }
   | { kind: 'invalid' };
 
+/**
+ * Every successful path funnels through here. Each branch below assembles a
+ * yyyy-mm-dd string from parts it has already range-checked individually, but a
+ * day that is valid on its own can still be impossible for its month — "31/04"
+ * reads unambiguously as DD/MM yet April has 30 days, and a spreadsheet can hold
+ * a literal "2026-02-30". Those would otherwise import as real transactions and
+ * then be rejected by the backend's LocalDate as a failed request.
+ */
+function ok(date: string): DateResult {
+  return isRealDate(date) ? { kind: 'ok', date } : { kind: 'invalid' };
+}
+
 function normalizeDate(raw: unknown, yearForShortDates?: number, dateOrder?: DateOrder): DateResult {
   if (raw instanceof Date) {
-    return { kind: 'ok', date: `${raw.getFullYear()}-${pad2(raw.getMonth() + 1)}-${pad2(raw.getDate())}` };
+    return ok(`${raw.getFullYear()}-${pad2(raw.getMonth() + 1)}-${pad2(raw.getDate())}`);
   }
   if (typeof raw === 'number') {
-    return { kind: 'ok', date: excelSerialToISO(raw) };
+    return ok(excelSerialToISO(raw));
   }
   const s = String(raw ?? '').trim();
 
   // ISO, optionally with a time component ("2026-07-28T00:00:00", "2026-07-28 14:30").
   const isoMatch = /^(\d{4}-\d{2}-\d{2})(?:[T ].*)?$/.exec(s);
-  if (isoMatch) return { kind: 'ok', date: isoMatch[1] };
+  if (isoMatch) return ok(isoMatch[1]);
 
   const shortDate = parseShortDate(s);
   if (shortDate) {
     if (yearForShortDates == null) return { kind: 'needsYear' };
-    return { kind: 'ok', date: `${yearForShortDates}-${pad2(shortDate.month + 1)}-${pad2(shortDate.day)}` };
+    return ok(`${yearForShortDates}-${pad2(shortDate.month + 1)}-${pad2(shortDate.day)}`);
   }
 
   const fullText = parseFullTextDate(s);
-  if (fullText) return { kind: 'ok', date: `${fullText.year}-${pad2(fullText.month + 1)}-${pad2(fullText.day)}` };
+  if (fullText) return ok(`${fullText.year}-${pad2(fullText.month + 1)}-${pad2(fullText.day)}`);
 
   const numeric = parseNumericDate(s);
   if (numeric) {
     const { year, a, b } = numeric;
     // Unambiguous whenever only one of the two readings is a valid calendar date.
-    if (a > 12 && b <= 12) return { kind: 'ok', date: `${year}-${pad2(b)}-${pad2(a)}` }; // must be DD/MM
-    if (b > 12 && a <= 12) return { kind: 'ok', date: `${year}-${pad2(a)}-${pad2(b)}` }; // must be MM/DD
-    if (a === b) return { kind: 'ok', date: `${year}-${pad2(a)}-${pad2(b)}` }; // same either way
+    if (a > 12 && b <= 12) return ok(`${year}-${pad2(b)}-${pad2(a)}`); // must be DD/MM
+    if (b > 12 && a <= 12) return ok(`${year}-${pad2(a)}-${pad2(b)}`); // must be MM/DD
+    if (a === b) return ok(`${year}-${pad2(a)}-${pad2(b)}`); // same either way
     if (a > 12 && b > 12) return { kind: 'invalid' }; // neither reading is a valid date
     if (!dateOrder) return { kind: 'needsDateOrder' };
     return dateOrder === 'MDY'
-      ? { kind: 'ok', date: `${year}-${pad2(a)}-${pad2(b)}` }
-      : { kind: 'ok', date: `${year}-${pad2(b)}-${pad2(a)}` };
+      ? ok(`${year}-${pad2(a)}-${pad2(b)}`)
+      : ok(`${year}-${pad2(b)}-${pad2(a)}`);
   }
 
   return { kind: 'invalid' };

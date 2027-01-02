@@ -13,7 +13,8 @@
 import { read, write, remove } from './local-storage.js';
 import { getSession } from '../../auth/auth.service.js';
 
-function scopedKey(key: string): string | null {
+/** The real localStorage key, for matching `storage` events from another tab. */
+export function scopedKey(key: string): string | null {
   const email = getSession()?.email;
   return email ? `${key}:${email}` : null;
 }

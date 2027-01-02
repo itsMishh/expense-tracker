@@ -24,7 +24,7 @@ import javax.sql.DataSource;
  */
 @Configuration
 @EnableJpaRepositories(
-    basePackages = {"com.pennyso.backend.transaction", "com.pennyso.backend.tenant"},
+    basePackages = {"com.pennyso.backend.transaction", "com.pennyso.backend.account", "com.pennyso.backend.bill", "com.pennyso.backend.tenant"},
     entityManagerFactoryRef = "mainEntityManagerFactory",
     transactionManagerRef = "mainTransactionManager"
 )
@@ -59,7 +59,7 @@ public class MainDataSourceConfig {
             @Qualifier("mainFlyway") Flyway flyway) {
         return builder
             .dataSource(mainDataSource())
-            .packages("com.pennyso.backend.transaction", "com.pennyso.backend.tenant")
+            .packages("com.pennyso.backend.transaction", "com.pennyso.backend.account", "com.pennyso.backend.bill", "com.pennyso.backend.tenant")
             .persistenceUnit("main")
             .build();
     }

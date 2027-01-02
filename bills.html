@@ -4,20 +4,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="View and add today's income and expenses.">
+  <meta name="description" content="Your fixed monthly bills: when each one is due, what is still to pay, and what is left after them.">
   <meta http-equiv="Content-Security-Policy"
     content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' http://localhost:8080 http://127.0.0.1:8080 https://formspree.io;">
   <script src="dist/shared/theme-init.js"></script>
 
-  <title>Daily — pennySO</title>
+  <title>Bills — pennySO</title>
 
   <link rel="stylesheet" href="styles/globals.css">
   <link rel="stylesheet" href="styles/layout.css">
   <link rel="stylesheet" href="styles/components.css">
   <link rel="stylesheet" href="styles/utilities.css">
 
-  <script src="vendor/xlsx-js-style.min.js"></script>
-  <script type="module" src="dist/modules/daily/daily.js"></script>
+  <script type="module" src="dist/modules/bills/bills.js"></script>
   <link rel='icon' type='image/svg+xml' href='assets/logo.svg'>
 </head>
 
@@ -64,7 +63,9 @@
       </button>
 
       <ul class="nav__links" role="list">
-        <li><a href="index.html"     class="nav__link nav__link--active" aria-current="page">Home</a></li>
+        <li><a href="index.html"     class="nav__link">Home</a></li>
+        <li><a href="accounts.html"  class="nav__link">Accounts</a></li>
+        <li><a href="bills.html"     class="nav__link nav__link--active" aria-current="page">Bills</a></li>
         <li><a href="expenses.html"  class="nav__link">Expenses</a></li>
         <li><a href="earnings.html"  class="nav__link">Earnings</a></li>
         <li><a href="budget.html"    class="nav__link">Budget</a></li>
@@ -77,110 +78,84 @@
 
     <div class="page-header">
       <div class="page-header__top">
-        <h1 class="page-title">Daily</h1>
+        <h1 class="page-title">Bills</h1>
         <div class="page-header__actions">
-          <input type="file" id="input-import" class="sr-only" accept=".xlsx,.xls">
-          <button id="btn-import" class="btn btn--export" type="button"
-            aria-label="Import transactions from Excel">Import</button>
-          <button id="btn-export" class="btn btn--export" type="button"
-            aria-label="Export today's transactions to Excel">Export</button>
           <button id="btn-currency-toggle" class="btn btn--currency" type="button"
-            aria-label="Toggle currency between CAD and USD" aria-pressed="false">CAD</button>
+            aria-label="Toggle currency between CAD and USD">CAD</button>
         </div>
       </div>
-      <p class="page-subtitle" id="current-period" aria-live="polite"></p>
+      <p class="page-subtitle">What you pay every month</p>
     </div>
 
-    <!-- Summary cards -->
     <section aria-labelledby="overview-heading">
-      <h2 id="overview-heading" class="sr-only">Daily Summary</h2>
+      <h2 id="overview-heading" class="sr-only">This month</h2>
       <div class="cards" role="list">
+
         <article class="card card--balance" role="listitem">
-          <h3 class="card__label">Balance</h3>
-          <p class="card__value" id="overview-balance" aria-live="polite" aria-atomic="true">$0.00</p>
-          <p class="card__sub">Income − Expenses</p>
+          <h3 class="card__label">All bills per month</h3>
+          <p class="card__value" id="overview-total" aria-live="polite" aria-atomic="true">—</p>
+          <p class="card__sub" id="overview-total-sub">Every bill below, paid or not</p>
         </article>
-        <article class="card card--income" role="listitem">
-          <h3 class="card__label">Income</h3>
-          <p class="card__value" id="overview-income" aria-live="polite" aria-atomic="true">$0.00</p>
-          <p class="card__sub">Today</p>
-        </article>
+
         <article class="card card--expense" role="listitem">
-          <h3 class="card__label">Expenses</h3>
-          <p class="card__value" id="overview-expenses" aria-live="polite" aria-atomic="true">$0.00</p>
-          <p class="card__sub">Today</p>
+          <h3 class="card__label" id="overview-unpaid-label">Still to pay</h3>
+          <p class="card__value" id="overview-unpaid" aria-live="polite" aria-atomic="true">—</p>
+          <p class="card__sub" id="overview-unpaid-sub">All bills − ticked as paid</p>
         </article>
+
+        <article class="card card--income" role="listitem">
+          <h3 class="card__label">Left after bills</h3>
+          <p class="card__value" id="overview-left" aria-live="polite" aria-atomic="true">—</p>
+          <p class="card__sub" id="overview-left-sub">Income this month − all bills</p>
+        </article>
+
       </div>
     </section>
 
-
-    <!-- Transaction table -->
-    <section aria-labelledby="transactions-heading">
+    <section aria-labelledby="bills-heading">
       <div class="section-header">
-        <h2 id="transactions-heading">Today's Transactions</h2>
-        <p class="section-sub" id="transaction-count" aria-live="polite">0 today</p>
+        <h2 id="bills-heading">Your bills</h2>
+        <p class="section-sub" id="bills-count" aria-live="polite"></p>
       </div>
-
-      <div class="table-wrapper" role="region" aria-label="Daily transaction table" tabindex="0">
-        <table class="expense-table" id="transaction-table">
+      <div class="table-wrapper" role="region" aria-labelledby="bills-heading" tabindex="0">
+        <table class="expense-table bills" id="bills-table">
           <thead>
             <tr>
-              <th scope="col" class="col-desc">Description</th>
+              <th scope="col" class="bills__name">Name</th>
+              <th scope="col" class="bills__day">Day of month</th>
+              <th scope="col" class="bills__status">Status</th>
               <th scope="col" class="col-amount">Amount</th>
-              <th scope="col" class="col-type">Type</th>
-              <th scope="col" class="col-category">Category <span class="optional-label">(optional)</span></th>
-              <th scope="col" class="col-date">Date</th>
+              <th scope="col" class="bills__paid" id="bills-paid-heading">Paid</th>
               <th scope="col" class="col-actions"><span class="sr-only">Actions</span></th>
             </tr>
           </thead>
-          <tbody id="transaction-body"></tbody>
+          <tbody id="bills-body"></tbody>
           <tfoot>
-            <tr id="new-entry-row" class="entry-row" aria-label="Add new transaction">
-              <td class="col-desc">
-                <label for="input-desc" class="sr-only">Description</label>
-                <input type="text" id="input-desc" class="entry-input"
-                  placeholder="Description…" maxlength="120" autocomplete="off" aria-required="true">
+            <tr id="bills-empty" hidden><td colspan="6" class="accounts__empty">No bills yet. Add your rent, phone, internet and anything else you pay every month.</td></tr>
+            <tr id="bills-failed" hidden><td colspan="6" class="accounts__empty">Your bills could not be loaded, so none are shown. Check your connection and reload the page.</td></tr>
+            <tr class="entry-row">
+              <td class="bills__name" data-label="Name">
+                <input type="text" id="bills-name" class="entry-input" placeholder="Name, e.g. Rent" maxlength="120" autocomplete="off" aria-label="Name of the new bill">
               </td>
-              <td class="col-amount">
-                <label for="input-amount" class="sr-only">Amount</label>
-                <input type="number" id="input-amount" class="entry-input entry-input--amount"
-                  placeholder="0.00" min="0.01" max="999999.99" step="0.01" aria-required="true">
+              <td class="bills__day" data-label="Day of month, roughly">
+                <input type="number" id="bills-day" class="entry-input" placeholder="1 to 31" min="1" max="31" step="1" inputmode="numeric" aria-label="Day of the month the new bill is due, roughly">
               </td>
-              <td class="col-type">
-                <label for="input-type" class="sr-only">Type</label>
-                <select id="input-type" class="entry-select" aria-required="true">
-                  <option value="expense">Expense</option>
-                  <option value="income">Income</option>
-                </select>
+              <td class="bills__status"></td>
+              <td class="col-amount" data-label="Amount">
+                <input type="number" id="bills-amount" class="entry-input entry-input--amount" placeholder="0.00" min="0.01" step="0.01" inputmode="decimal" aria-label="Amount of the new bill">
               </td>
-              <td class="col-category">
-                <label for="input-category" class="sr-only">Category (optional)</label>
-                <input type="text" id="input-category" class="entry-select" list="input-category-options"
-                  autocomplete="off" placeholder="Category (type or pick)">
-                <datalist id="input-category-options"></datalist>
-              </td>
-              <td class="col-date">
-                <label for="input-date" class="sr-only">Date</label>
-                <input type="date" id="input-date" class="entry-input entry-input--date" aria-required="true">
-              </td>
+              <td class="bills__paid"></td>
               <td class="col-actions">
-                <button id="btn-add" class="btn btn--add" type="button"
-                  aria-label="Add transaction (or press Enter)">＋</button>
+                <button id="bills-add" class="btn btn--add" type="button" aria-label="Add bill">＋</button>
               </td>
             </tr>
-            <tr id="entry-error-row" class="entry-error-row entry-error-row--hidden" aria-hidden="true">
-              <td colspan="6">
-                <p id="entry-error-msg" class="entry-error" role="alert"></p>
-              </td>
+            <tr id="bills-error-row" class="entry-error-row entry-error-row--hidden" aria-hidden="true">
+              <td colspan="6"><p id="bills-error" class="entry-error" role="alert"></p></td>
             </tr>
           </tfoot>
         </table>
       </div>
-
-      <div id="empty-state" class="empty-state empty-state--hidden" aria-hidden="true">
-        <p class="empty-state__text">No transactions today yet.</p>
-        <p class="empty-state__hint">Start typing in the row above ↑</p>
-      </div>
+      <p class="bills__note">Ticking a bill as paid only keeps track of it here. It doesn't add an expense, because a bill paid by card also arrives when you import the card statement and would be counted twice. If a bill isn't on a statement you import, add it on the <a href="expenses.html">Expenses</a> page too.</p>
     </section>
 
   </main>
@@ -217,7 +192,6 @@
         <a href="#" class="footer__link" id="btn-privacy-policy">Privacy Policy</a>
         <a href="#" class="footer__link" id="btn-terms">Terms of Service</a>
       </div>
-      <p class="footer__security">🔒 Secured with local sandboxed storage. No data ever leaves your device.</p>
     </div>
   </footer>
 

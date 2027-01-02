@@ -113,14 +113,15 @@ function buildModal(message: string, onCancel: () => void): ModalController {
  * with `defaultValue`. Resolves to the entered string, or null if the user cancels
  * (Cancel button, Escape, or click outside) — matching prompt()'s null-on-cancel contract.
  */
-export function promptModalInput(message: string, defaultValue = ''): Promise<string | null> {
+export function promptModalInput(message: string, defaultValue = '', type: 'text' | 'password' = 'text'): Promise<string | null> {
   return new Promise((resolve) => {
     const { overlay, close } = buildModal(message, () => resolve(null));
     const card = overlay.firstElementChild as HTMLElement;
 
     const input = document.createElement('input');
-    input.type = 'text';
+    input.type = type;
     input.className = 'app-modal__input';
+    input.setAttribute('aria-label', message);
     input.value = defaultValue;
 
     const actions = document.createElement('div');

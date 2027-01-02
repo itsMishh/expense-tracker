@@ -378,6 +378,16 @@ main {
 }
 
 /* ── Responsive ────────────────────────────────────────── */
+/* Between the phone menu and full width, tighten the links so they all fit. */
+@media (min-width: 769px) and (max-width: 1040px) {
+  .nav__link {
+    padding: 0.5rem 0.42rem;
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+}
+
 @media (max-width: 768px) {
   .nav {
     flex-wrap: nowrap; /* Keep logo and menu button on same line */

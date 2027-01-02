@@ -70,6 +70,8 @@
 
       <ul class="nav__links" role="list">
         <li><a href="index.html"     class="nav__link nav__link--active" aria-current="page">Home</a></li>
+        <li><a href="accounts.html"  class="nav__link">Accounts</a></li>
+        <li><a href="bills.html"     class="nav__link">Bills</a></li>
         <li><a href="expenses.html"  class="nav__link">Expenses</a></li>
         <li><a href="earnings.html"  class="nav__link">Earnings</a></li>
         <li><a href="budget.html"    class="nav__link">Budget</a></li>
@@ -86,13 +88,13 @@
       <div class="page-header__top">
         <h1 class="page-title">Dashboard</h1>
         <div class="page-header__actions">
-          <input type="file" id="input-import" class="sr-only" accept=".xlsx,.xls">
+          <input type="file" id="input-import" class="sr-only" accept=".pdf,.xlsx,.xls">
           <button
             id="btn-import"
             class="btn btn--export"
             type="button"
-            aria-label="Import transactions from Excel">
-            Import
+            aria-label="Import a card statement (PDF) or an Excel file">
+            Import PDF or Excel
           </button>
           <button
             id="btn-export"
@@ -112,6 +114,14 @@
         </div>
       </div>
       <p class="page-subtitle" id="current-period" aria-live="polite"></p>
+    </div>
+
+    <!-- Period filter tabs -->
+    <div class="filter-bar" role="group" aria-label="Filter by period">
+      <button class="filter-tab" id="filter-all"     data-filter="all"     type="button">All</button>
+      <button class="filter-tab" id="filter-daily"   data-filter="daily"   type="button">Daily</button>
+      <button class="filter-tab" id="filter-weekly"  data-filter="weekly"  type="button">Weekly</button>
+      <button class="filter-tab" id="filter-monthly" data-filter="monthly" type="button">Monthly</button>
     </div>
 
     <!-- ── Overview Cards ───────────────────────────────── -->
@@ -142,7 +152,7 @@
             </svg>
           </div>
           <p class="card__value" id="overview-income" aria-live="polite" aria-atomic="true">$0.00</p>
-          <p class="card__sub">This month</p>
+          <p class="card__sub" id="card-sub-income">This month</p>
         </article>
 
         <article class="card card--expense" role="listitem">
@@ -154,11 +164,14 @@
             </svg>
           </div>
           <p class="card__value" id="overview-expenses" aria-live="polite" aria-atomic="true">$0.00</p>
-          <p class="card__sub">This month</p>
+          <p class="card__sub" id="card-sub-expenses">This month</p>
         </article>
 
       </div>
     </section>
+
+    <a class="net-worth" id="net-worth" href="accounts.html">Net worth</a>
+    <a class="net-worth" id="bills-line" href="bills.html">Bills</a>
 
     <!-- ── Transaction Table ─────────────────────────────── -->
     <section aria-labelledby="transactions-heading">
@@ -256,7 +269,7 @@
       <!-- Empty state: shown when no transactions exist -->
       <div id="empty-state" class="empty-state empty-state--hidden" aria-hidden="true">
         <p class="empty-state__text">Zero expenses today? Either you stayed inside, or you forgot to track that iced latte.</p>
-        <p class="empty-state__hint">Start typing in the row above ↑</p>
+        <p class="empty-state__hint">Start typing in the row above ↑, or import a card statement (PDF)</p>
       </div>
 
     </section>

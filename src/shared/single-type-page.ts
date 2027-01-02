@@ -27,9 +27,11 @@ import { requireAuth } from '../auth/auth.guard.js';
 import { exportTransactionsToExcel } from './utils/export.utils.js';
 import { getCategoryOptions, rememberCategory } from './utils/category.utils.js';
 import { parseTransactionsFile, resolveAmbiguousImportRows } from './utils/import.utils.js';
+import { importStatement, isPdf } from './statement/import-statement.js';
 import { ICONS } from './utils/icons.utils.js';
+import { applyPeriodFilter, periodLabel, initPeriodTabs, DEFAULT_PERIOD } from './utils/period.utils.js';
+import type { Period } from './utils/period.utils.js';
 
-type Period = 'all' | 'daily' | 'weekly' | 'monthly';
 
 // An action a toast's "Undo" button can revert. Bound to the specific toast that
 // offered it (by value), so overlapping toasts each undo their own action — never
@@ -51,22 +53,6 @@ export interface SingleTypePageConfig {
   secondaryCardId: string;
   /** Computes the second overview card's text from the currently filtered rows. */
   computeSecondary: (filtered: Transaction[]) => string;
-}
-
-function applyPeriodFilter(all: Transaction[], period: Period): Transaction[] {
-  if (period === 'daily')   return filter.today(all);
-  if (period === 'weekly')  return filter.thisWeek(all);
-  if (period === 'monthly') return filter.thisMonth(all);
-  return all;
-}
-
-function periodLabel(period: Period): string {
-  const now = new Date();
-  const dateStr = now.toLocaleDateString('en-CA', { month: 'long', day: 'numeric' });
-  if (period === 'daily')   return `Today, ${dateStr}`;
-  if (period === 'weekly')  return `This week`;
-  if (period === 'monthly') return now.toLocaleDateString('en-CA', { month: 'long', year: 'numeric' });
-  return 'All time';
 }
 
 export function initSingleTypePage(config: SingleTypePageConfig): void {
@@ -109,7 +95,7 @@ export function initSingleTypePage(config: SingleTypePageConfig): void {
     };
     const importInput = q<HTMLInputElement>('input-import');
 
-    let activePeriod: Period = 'monthly';
+    let activePeriod: Period = DEFAULT_PERIOD;
     let activeCurrency = read<string>(STORAGE_KEYS.CURRENCY) ?? DEFAULT_CURRENCY;
 
     function applyCurrency(code: string): void {
@@ -407,6 +393,7 @@ export function initSingleTypePage(config: SingleTypePageConfig): void {
       if (!file) return;
 
       try {
+        if (config.txType === 'expense' && isPdf(file)) { await importStatement(file, refresh); return; }
         // Forced to config.txType — this page is single-type regardless of what the file's Type column says.
         const first = await parseTransactionsFile(file, config.txType);
         const { valid, errors } = await resolveAmbiguousImportRows(file, first, config.txType);
@@ -435,28 +422,13 @@ export function initSingleTypePage(config: SingleTypePageConfig): void {
         }
       } catch (err) {
         console.error(`[${config.logTag}] import failed`, err);
-        showToast('Could not read that file — make sure it is a valid .xlsx spreadsheet.', { variant: 'error' });
+        showToast('Could not read that file — make sure it is a valid spreadsheet or statement.', { variant: 'error' });
       } finally {
         // Always clear, or re-picking the same file fires no change event and Import looks dead.
         importInput.value = '';
       }
     }
 
-    function setActiveTab(period: Period): void {
-      activePeriod = period;
-      document.querySelectorAll<HTMLButtonElement>('.filter-tab').forEach(tab => {
-        const isActive = tab.dataset['filter'] === period;
-        tab.classList.toggle('filter-tab--active', isActive);
-        tab.setAttribute('aria-pressed', String(isActive));
-      });
-      render(); // switching the period filter only needs to re-slice cached data
-    }
-
-    document.querySelectorAll<HTMLButtonElement>('.filter-tab').forEach(tab => {
-      tab.addEventListener('click', () => {
-        setActiveTab(tab.dataset['filter'] as Period);
-      });
-    });
 
     btn.add.addEventListener('click', onAdd);
     btn.currency.addEventListener('click', onCurrencyToggle);
@@ -492,7 +464,13 @@ export function initSingleTypePage(config: SingleTypePageConfig): void {
 
     input.date.value = todayISO();
     applyCurrency(activeCurrency);
-    setActiveTab('monthly');
+
+    // After applyCurrency: this paints the starting tab and runs the first render.
+    initPeriodTabs(activePeriod, (period) => {
+      activePeriod = period;
+      render(); // switching the period filter only needs to re-slice cached data
+    });
+
     void refresh();
   };
 
