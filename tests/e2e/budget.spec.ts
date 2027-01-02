@@ -1,0 +1,309 @@
+import { readFile } from 'node:fs/promises';
+import { inflateRawSync } from 'node:zlib';
+import { expect, test, type Page } from '@playwright/test';
+import { addTransaction, PASSWORD, signUp, uniqueEmail } from './helpers';
+
+const row = (page: Page, category: string) => page.locator('#budget-body tr').filter({ hasText: category });
+const oldRow = (page: Page, category: string) =>
+  page.locator('#old-budgets-body tr').filter({ has: page.getByRole('cell', { name: category, exact: true }) });
+
+async function add(page: Page, category: string, limit: string, period = 'monthly'): Promise<void> {
+  await page.selectOption('#input-category', category);
+  await page.selectOption('#input-period', period);
+  await page.fill('#input-limit', limit);
+  await page.press('#input-limit', 'Enter');
+  await expect(row(page, category)).toHaveCount(1);
+}
+
+/** Puts budgets where the app kept them before they moved to the database. */
+async function seedOldBudgets(page: Page, ...budgets: [category: string, limit: number, period: string][]): Promise<void> {
+  await page.evaluate((list) => localStorage.setItem('ec_budgets', JSON.stringify(
+    list.map(([category, limit, period], i) => ({ id: `bgt_${i}`, category, limit, period, createdAt: '2026-01-01T00:00:00Z' })),
+  )), budgets);
+  await page.reload();
+}
+
+const savedOldBudgets = (page: Page) => page.evaluate(() => localStorage.getItem('ec_budgets'));
+
+/** One file's text from an .xlsx, which is a zip. */
+function unzip(zip: Buffer, name: string): string {
+  const entry = zip.lastIndexOf(name) - 46; // its record in the zip's directory
+  const size = zip.readUInt32LE(entry + 20);
+  const local = zip.readUInt32LE(entry + 42);
+  const start = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28);
+  const data = zip.subarray(start, start + size);
+  return (zip.readUInt16LE(entry + 10) ? inflateRawSync(data) : data).toString();
+}
+
+test.describe('budget envelopes', () => {
+  test.beforeEach(async ({ page }) => {
+    await signUp(page);
+  });
+
+  test('envelopes follow the account to another browser', async ({ page, browser }) => {
+    const email = uniqueEmail();
+    await page.click('#btn-logout');
+    await signUp(page, email);
+    await page.goto('/budget.html');
+    await expect(page.locator('#empty-state')).toBeVisible();
+    await add(page, 'Food', '500.50');
+    await add(page, 'Transport', '80', 'weekly');
+    await expect(page.locator('#budget-total')).toHaveText('$580.50');
+    expect(await savedOldBudgets(page)).toBeNull();
+
+    const other = await (await browser.newContext()).newPage();
+    await other.goto('/login.html');
+    await other.fill('#input-email', email);
+    await other.fill('#input-password', PASSWORD);
+    await other.click('#btn-login');
+    await expect(other).toHaveURL(/index\.html$/);
+    await other.goto('/budget.html');
+    await expect(row(other, 'Food')).toContainText('$500.50');
+    await expect(row(other, 'Transport')).toContainText('Weekly');
+    await expect(other.locator('#envelope-count')).toHaveText('2 envelopes');
+    await other.context().close();
+  });
+
+  test('the bar turns orange at 75% and red at 100%', async ({ page }) => {
+    await addTransaction(page, { description: 'Groceries', amount: '74', type: 'expense', category: 'Food' });
+    await addTransaction(page, { description: 'Bus pass', amount: '75', type: 'expense', category: 'Transport' });
+    await addTransaction(page, { description: 'Concert', amount: '120', type: 'expense', category: 'Entertainment' });
+    await page.goto('/budget.html');
+    for (const category of ['Food', 'Transport', 'Entertainment']) await add(page, category, '100');
+
+    await expect(row(page, 'Food').locator('.pulse-bar__fill')).toHaveClass(/--ok/);
+    await expect(row(page, 'Transport').locator('.pulse-bar__fill')).toHaveClass(/--warning/);
+    await expect(row(page, 'Entertainment').locator('.pulse-bar__fill')).toHaveClass(/--over/);
+    await expect(row(page, 'Entertainment')).toContainText('-$20.00');
+    await expect(page.locator('#budget-spent')).toHaveText('$269.00');
+    await expect(page.locator('#budget-remaining')).toHaveText('$31.00');
+  });
+
+  test('a limit can be edited, and another change does not discard the edit', async ({ page }) => {
+    await page.goto('/budget.html');
+    await add(page, 'Food', '500');
+    await page.getByRole('button', { name: 'Edit Food envelope' }).click();
+    const limit = page.locator('#budget-body').getByLabel('Limit');
+    await expect(limit).toBeFocused();
+    await limit.fill('0');
+    await limit.press('Enter');
+    await expect(page.locator('#entry-error-msg')).toContainText('greater than zero');
+
+    await limit.fill('650');
+    await add(page, 'Transport', '80');
+    await expect(limit).toHaveValue('650');
+    await page.locator('#budget-body').getByLabel('Period').selectOption('weekly');
+    await limit.press('Enter');
+    await expect(row(page, 'Food')).toContainText('$650.00');
+    await page.reload();
+    await expect(row(page, 'Food')).toContainText('$650.00');
+    await expect(row(page, 'Food')).toContainText('Weekly');
+
+    await page.getByRole('button', { name: 'Edit Food envelope' }).click();
+    await limit.fill('1');
+    await limit.press('Escape');
+    await expect(row(page, 'Food')).toContainText('$650.00');
+  });
+
+  test('the limit has room to be edited on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto('/budget.html');
+    await add(page, 'Food', '1000000');
+    await page.getByRole('button', { name: 'Edit Food envelope' }).click();
+    const box = await page.locator('#budget-body').getByLabel('Limit').boundingBox();
+    expect(box!.width).toBeGreaterThan(120);
+  });
+
+  test('a deleted envelope can be brought back', async ({ page }) => {
+    await page.goto('/budget.html');
+    await add(page, 'Food', '500.50', 'weekly');
+    await page.getByRole('button', { name: 'Delete Food envelope' }).click();
+    await expect(page.locator('#empty-state')).toBeVisible();
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(row(page, 'Food')).toContainText('$500.50');
+    await page.reload();
+    await expect(row(page, 'Food')).toContainText('Weekly');
+  });
+
+  test('a second envelope for a category is refused, also when another tab added the first', async ({ page, context }) => {
+    await page.goto('/budget.html');
+    await expect(page.locator('#empty-state')).toBeVisible();
+    const otherTab = await context.newPage();
+    await otherTab.goto('/budget.html');
+    await add(otherTab, 'Food', '500');
+
+    await page.selectOption('#input-category', 'Food');
+    await page.fill('#input-limit', '20');
+    await page.click('#btn-add-budget');
+    await expect(page.locator('#entry-error-msg')).toHaveText('Could not save: an envelope already exists for this category.');
+    await expect(row(page, 'Food')).toContainText('$500.00'); // and the first one is now shown
+
+    await page.click('#btn-add-budget');
+    await expect(page.locator('#entry-error-msg')).toHaveText('An envelope already exists for Food.');
+  });
+
+  test('the Excel export has every envelope with its spending', async ({ page }) => {
+    await addTransaction(page, { description: 'Groceries', amount: '120.25', type: 'expense', category: 'Food' });
+    await page.goto('/budget.html');
+    await add(page, 'Food', '500');
+    await add(page, 'Transport', '80', 'weekly');
+
+    const downloading = page.waitForEvent('download');
+    await page.click('#btn-export');
+    const download = await downloading;
+    expect(download.suggestedFilename()).toBe('pennyso-budget-envelopes.xlsx');
+    const sheet = unzip(await readFile(await download.path()), 'xl/worksheets/sheet1.xml');
+    const cells = [...sheet.matchAll(/<c [^>]*><v>([^<]+)/g)].map(m => m[1]);
+    expect(cells).toEqual([
+      'Category', 'Period', 'Limit', 'Spent', 'Remaining',
+      'Food', 'monthly', '500', '120.25', '379.75',
+      'Transport', 'weekly', '80', '0', '80',
+    ]);
+  });
+
+  test('a failed load does not look like having no envelopes or no spending', async ({ page }) => {
+    await page.goto('/budget.html');
+    await add(page, 'Food', '500');
+
+    await page.route('**/api/budgets', route => route.abort());
+    await page.reload();
+    await expect(page.locator('#budget-failed')).toBeVisible();
+    await expect(page.locator('#budget-total')).toHaveText('—');
+    await expect(page.locator('#empty-state')).toBeHidden();
+    await expect(page.locator('#envelope-count')).toHaveText('');
+    await page.click('#btn-export');
+    await expect(page.locator('.app-toast--error').filter({ hasText: 'Could not export' })).toBeVisible();
+
+    await page.unroute('**/api/budgets');
+    await page.route('**/api/transactions', route => route.abort());
+    await page.reload();
+    await expect(row(page, 'Food')).toContainText('$500.00');
+    await expect(row(page, 'Food').locator('.col-spent')).toHaveText('—');
+    await expect(page.locator('#budget-spent')).toHaveText('—');
+    await expect(page.locator('#breakdown-failed')).toBeVisible();
+    await expect(page.locator('#breakdown-empty')).toBeHidden();
+  });
+
+  test('a failed add, edit or delete says so and changes nothing', async ({ page }) => {
+    await page.goto('/budget.html');
+    await add(page, 'Food', '500');
+    await page.route('**/api/budgets**', route => route.request().method() === 'GET' ? route.fallback() : route.abort());
+    await page.route('**/api/budgets/*', route => route.abort());
+
+    await page.selectOption('#input-category', 'Transport');
+    await page.fill('#input-limit', '80');
+    await page.click('#btn-add-budget');
+    await expect(page.locator('#entry-error-msg')).toContainText('Could not save');
+    await expect(page.locator('#input-limit')).toHaveValue('80');
+
+    await page.getByRole('button', { name: 'Delete Food envelope' }).click();
+    await expect(page.locator('.app-toast--error')).toContainText('Could not delete Food');
+
+    await page.getByRole('button', { name: 'Edit Food envelope' }).click();
+    const limit = page.locator('#budget-body').getByLabel('Limit');
+    await limit.fill('1');
+    await limit.press('Enter');
+    await expect(page.locator('#entry-error-msg')).toContainText('Could not save');
+    await expect(limit).toHaveValue('1');
+
+    await page.unrouteAll();
+    await page.reload();
+    await expect(page.locator('#budget-body tr')).toHaveCount(1);
+    await expect(row(page, 'Food')).toContainText('$500.00');
+  });
+
+  test('another person\'s envelopes are never shown', async ({ page }) => {
+    await page.goto('/budget.html');
+    await add(page, 'Food', '500');
+    await page.click('#btn-logout');
+    await signUp(page, uniqueEmail());
+    await page.goto('/budget.html');
+    await expect(page.locator('#empty-state')).toBeVisible();
+    await expect(page.locator('#old-budgets')).toBeHidden();
+  });
+});
+
+test.describe('budgets saved only in this browser', () => {
+  test.beforeEach(async ({ page }) => {
+    await signUp(page);
+    await page.goto('/budget.html');
+    await expect(page.locator('#empty-state')).toBeVisible();
+  });
+
+  test('they are shown, and added only when asked', async ({ page }) => {
+    await seedOldBudgets(page, ['Food', 500.504, 'monthly'], ['Transport', 80, 'weekly']);
+    await expect(oldRow(page, 'Food')).toContainText('Not in your account');
+    await expect(page.locator('#empty-state')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Add all to my account' }).click();
+    await expect(page.locator('#old-budgets')).toBeHidden();
+    await expect(page.locator('.app-toast')).toContainText('2 budgets added to your account.');
+    expect(await savedOldBudgets(page)).toBeNull();
+    await page.reload();
+    await expect(row(page, 'Food')).toContainText('$500.50');
+    await expect(row(page, 'Transport')).toContainText('Weekly');
+  });
+
+  test('on a shared browser, each person can take only their own', async ({ page }) => {
+    await seedOldBudgets(page, ['Food', 500, 'monthly'], ['Transport', 80, 'weekly']);
+    await page.getByRole('button', { name: 'Add Food to my account' }).click();
+    await expect(row(page, 'Food')).toHaveCount(1);
+    await expect(page.locator('#old-budgets-body tr')).toHaveCount(1);
+
+    await page.click('#btn-logout');
+    await signUp(page, uniqueEmail());
+    await page.goto('/budget.html');
+    await expect(oldRow(page, 'Transport')).toContainText('Not in your account');
+    await expect(oldRow(page, 'Food')).toHaveCount(0);
+  });
+
+  test('a different limit already in the account is kept, and the old one stays listed', async ({ page }) => {
+    await add(page, 'Food', '650');
+    await seedOldBudgets(page, ['Food', 500, 'monthly'], ['Transport', 80, 'weekly']);
+    await expect(oldRow(page, 'Food')).toContainText('Your account already has Food at $650.00 monthly');
+
+    await page.getByRole('button', { name: 'Add all to my account' }).click();
+    await expect(row(page, 'Transport')).toHaveCount(1);
+    await expect(row(page, 'Food')).toContainText('$650.00');
+    await expect(page.locator('#old-budgets-body tr')).toHaveCount(1);
+
+    await page.getByRole('button', { name: 'Remove Food from this browser' }).click();
+    await expect(page.locator('#old-budgets')).toBeHidden();
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(oldRow(page, 'Food')).toContainText('$500.00');
+  });
+
+  test('a failed move loses nothing, and trying again adds nothing twice', async ({ page }) => {
+    await seedOldBudgets(page, ['Food', 500, 'monthly'], ['Transport', 80, 'weekly'], ['Health', 60, 'monthly']);
+    await expect(oldRow(page, 'Health')).toBeVisible();
+
+    // Food never arrives. Transport is saved, but the connection drops before the reply.
+    await page.route('**/api/budgets', async route => {
+      const body = route.request().postData() ?? '';
+      if (body.includes('Transport')) await route.fetch();
+      if (body.includes('Food') || body.includes('Transport')) await route.abort();
+      else await route.fallback();
+    });
+    await page.getByRole('button', { name: 'Add all to my account' }).click();
+    await expect(page.locator('#old-budgets-error')).toContainText('could not be saved and are still listed here');
+    await expect(page.locator('#old-budgets-body tr')).toHaveCount(1);
+    await expect(oldRow(page, 'Food')).toContainText('Not in your account');
+    await expect(page.locator('#budget-body tr')).toHaveCount(2);
+
+    await page.unrouteAll();
+    await page.getByRole('button', { name: 'Add all to my account' }).click();
+    await expect(page.locator('#old-budgets')).toBeHidden();
+    await expect(page.locator('#budget-body tr')).toHaveCount(3);
+  });
+
+  test('with no connection everything stays in the browser', async ({ page }) => {
+    await seedOldBudgets(page, ['Food', 500, 'monthly']);
+    const before = await savedOldBudgets(page);
+    await expect(oldRow(page, 'Food')).toBeVisible();
+    await page.route('**/api/budgets', route => route.abort());
+    await page.getByRole('button', { name: 'Add all to my account' }).click();
+    await expect(page.locator('#old-budgets-error')).toContainText('Could not reach your account');
+    expect(await savedOldBudgets(page)).toBe(before);
+    await expect(oldRow(page, 'Food')).toBeVisible();
+  });
+});

@@ -9,6 +9,7 @@ import type { Account, AccountKind, NewAccount } from '../../core/types/index.js
 import { initContactForm } from '../../shared/utils/contact.utils.js';
 import { ICONS } from '../../shared/utils/icons.utils.js';
 import { initNavbar } from '../../shared/utils/nav.utils.js';
+import { cell, iconButton, reason } from '../../shared/utils/row.utils.js';
 import { netWorth } from '../../shared/utils/net-worth.utils.js';
 import { initTheme } from '../../shared/utils/theme.utils.js';
 import { showToast } from '../../shared/utils/toast.utils.js';
@@ -29,11 +30,6 @@ function q<T extends HTMLElement>(id: string): T {
   return el;
 }
 
-function reason(err: unknown): string {
-  // fetch() rejects with a TypeError when it can't reach the server at all.
-  return err instanceof Error && !(err instanceof TypeError) ? err.message : 'check your connection and try again';
-}
-
 /** Reads a row of inputs, or returns what's wrong with them. */
 function readFields(fields: Fields, kind: AccountKind): NewAccount | string {
   const name = fields.name.value.trim();
@@ -42,24 +38,6 @@ function readFields(fields: Fields, kind: AccountKind): NewAccount | string {
   if (!fields.balance.value.trim() || !Number.isFinite(balance)) return 'Enter the balance as a number.';
   if (Math.abs(balance) > MAX_BALANCE) return 'That balance is too large.';
   return { name, kind, type: fields.type.value.trim() || 'Other', balance: Math.round(balance * 100) / 100 };
-}
-
-function iconButton(cls: string, label: string, icon: string, onClick: () => void): HTMLButtonElement {
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = `btn ${cls}`;
-  btn.setAttribute('aria-label', label);
-  btn.innerHTML = icon;
-  btn.addEventListener('click', onClick);
-  return btn;
-}
-
-function cell(cls: string, label: string, ...content: (string | HTMLElement)[]): HTMLTableCellElement {
-  const td = document.createElement('td');
-  td.className = cls;
-  if (label) td.setAttribute('data-label', label);
-  td.append(...content);
-  return td;
 }
 
 function init(): void {

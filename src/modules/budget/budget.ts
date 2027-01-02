@@ -11,6 +11,10 @@ import { initNavbar } from '../../shared/utils/nav.utils.js';
 import { initTheme } from '../../shared/utils/theme.utils.js';
 import { requireAuth } from '../../auth/auth.guard.js';
 import { exportRowsToExcel } from '../../shared/utils/export.utils.js';
+import { ICONS } from '../../shared/utils/icons.utils.js';
+import { cell, iconButton, reason } from '../../shared/utils/row.utils.js';
+import { periodName, readLimit } from './budget-fields.js';
+import { initOldBudgets } from './old-budgets.js';
 
 function q<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id) as T | null;
@@ -30,7 +34,10 @@ const runInit = () => {
     breakdownBody:  q('breakdown-body'),
     count:          q('envelope-count'),
     empty:          q('empty-state'),
+    failed:         q('budget-failed'),
     breakdownEmpty: q('breakdown-empty'),
+    breakdownTable: q('breakdown-table'),
+    breakdownFailed: q('breakdown-failed'),
     errorRow:       q('entry-error-row'),
     errorMsg:       q('entry-error-msg'),
     statusMsg:      q('budget-status-message'),
@@ -43,7 +50,7 @@ const runInit = () => {
   };
 
   const btn = {
-    add:      q('btn-add-budget'),
+    add:      q<HTMLButtonElement>('btn-add-budget'),
     currency: q('btn-currency-toggle'),
     export:   q('btn-export'),
   };
@@ -69,56 +76,81 @@ const runInit = () => {
     el.errorRow.setAttribute('aria-hidden', 'true');
   }
 
-  let cachedMonthExpenses: Transaction[] = [];
-  let refreshSeq = 0;
+  // Both null until their first load succeeds, so a failed load never looks like
+  // "no envelopes" or "nothing spent".
+  let budgets: Budget[] | null = null;
+  let monthExpenses: Transaction[] | null = null;
+  let spendingFailed = false;
+  let loadSeq = 0;
+  /** Rows being edited, by budget id. Kept across redraws, so another change can't discard them. */
+  const editing = new Map<string, HTMLTableRowElement>();
+
+  const renderOldBudgets = initOldBudgets({ budgets: () => budgets, reload: loadBudgets });
+
+  const spentOn = (b: Budget, expenses: Transaction[]): number =>
+    filter.sum(filter.byCategory(expenses, b.category));
 
   function render(): void {
-    const budgets = budgetRepo.getAll();
-    renderSummary(budgets, cachedMonthExpenses);
-    renderEnvelopes(budgets, cachedMonthExpenses);
-    renderBreakdown(cachedMonthExpenses);
+    renderOldBudgets();
+    if (budgets) {
+      renderSummary(budgets);
+      renderEnvelopes(budgets);
+    }
+    renderBreakdown();
   }
 
-  async function refresh(): Promise<void> {
-    const seq = ++refreshSeq;
-    let transactions: Transaction[];
-    try {
-      transactions = await txRepo.getAll();
-    } catch (err) {
-      console.error('[budget] failed to load transactions', err);
-      showToast('Could not load transactions — check your connection and try again.', { variant: 'error' });
-      return;
-    }
-    if (seq !== refreshSeq) return; // a newer refresh() already landed; drop this stale response
-    cachedMonthExpenses = filter.byType(filter.thisMonth(transactions), 'expense');
+  /** Rejects if it fails, and then leaves what's on the page alone. */
+  async function loadBudgets(): Promise<void> {
+    const seq = ++loadSeq;
+    const all = await budgetRepo.getAll();
+    if (seq !== loadSeq) return; // a newer load already started; drop this stale response
+    budgets = all;
+    el.failed.hidden = true;
     render();
   }
 
-  function renderSummary(budgets: Budget[], monthExpenses: Transaction[]): void {
-    let totalBudget = 0;
-    let totalSpent = 0;
+  async function refresh(): Promise<void> {
+    try {
+      await loadBudgets();
+    } catch (err) {
+      console.error('[budget] failed to load budgets', err);
+      el.failed.hidden = budgets !== null;
+      showToast('Could not load your envelopes. Check your connection and try again.', { variant: 'error' });
+    }
+  }
 
+  async function loadSpending(): Promise<void> {
+    try {
+      monthExpenses = filter.byType(filter.thisMonth(await txRepo.getAll()), 'expense');
+    } catch (err) {
+      console.error('[budget] failed to load transactions', err);
+      spendingFailed = true;
+      showToast('Could not load your spending. Check your connection and try again.', { variant: 'error' });
+    }
+    render();
+  }
+
+  function renderSummary(budgets: Budget[]): void {
+    const totalBudget = budgets.reduce((total, b) => total + b.limit, 0);
+    el.total.textContent = currency.format(totalBudget);
+
+    if (!monthExpenses) {
+      if (spendingFailed) el.statusMsg.textContent = 'Your spending could not be loaded';
+      return;
+    }
+
+    let totalSpent = 0;
+    let maxPercent = 0; // the fullest envelope decides the message
     for (const b of budgets) {
-      totalBudget += b.limit;
-      totalSpent += filter.sum(filter.byCategory(monthExpenses, b.category));
+      const spent = spentOn(b, monthExpenses);
+      totalSpent += spent;
+      maxPercent = Math.max(maxPercent, (spent / b.limit) * 100);
     }
 
     const remaining = totalBudget - totalSpent;
-
-    el.total.textContent = currency.format(totalBudget);
     el.spent.textContent = currency.format(totalSpent);
     el.remaining.textContent = currency.format(remaining);
     el.remaining.classList.toggle('value--negative', remaining < 0);
-
-    // Calculate maximum envelope usage ratio for micro-copy message
-    let maxPercent = 0;
-    for (const b of budgets) {
-      const spent = filter.sum(filter.byCategory(monthExpenses, b.category));
-      const percent = b.limit > 0 ? (spent / b.limit) * 100 : 0;
-      if (percent > maxPercent) {
-        maxPercent = percent;
-      }
-    }
 
     if (maxPercent >= 100) {
       el.statusMsg.textContent = "Whoops. Your wallet is crying a little bit, but we’ll figure it out together.";
@@ -132,118 +164,144 @@ const runInit = () => {
     }
   }
 
-  function renderEnvelopes(budgets: Budget[], monthExpenses: Transaction[]): void {
-    el.budgetBody.textContent = '';
+  function renderEnvelopes(budgets: Budget[]): void {
     el.count.textContent = `${budgets.length} envelope${budgets.length === 1 ? '' : 's'}`;
     el.empty.classList.toggle('empty-state--hidden', budgets.length > 0);
     el.empty.setAttribute('aria-hidden', budgets.length > 0 ? 'true' : 'false');
-
-    for (const b of budgets) {
-      el.budgetBody.appendChild(buildEnvelopeRow(b, monthExpenses));
-    }
+    el.budgetBody.replaceChildren(...budgets.map(b => editing.get(b.id) ?? buildEnvelopeRow(b)));
   }
 
-  function buildEnvelopeRow(b: Budget, monthExpenses: Transaction[]): HTMLTableRowElement {
+  function buildEnvelopeRow(b: Budget): HTMLTableRowElement {
     const tr = document.createElement('tr');
+    tr.className = 'tx-row';
     tr.dataset['id'] = b.id;
-
-    const spent = filter.sum(filter.byCategory(monthExpenses, b.category));
-    const remaining = b.limit - spent;
-    const percent = b.limit > 0 ? Math.min(100, Math.round((spent / b.limit) * 100)) : 0;
-
-    // Determine pulse indicator status
-    let statusClass = 'pulse-bar__fill--ok';
-    if (percent >= 100) {
-      statusClass = 'pulse-bar__fill--over';
-    } else if (percent >= 75) {
-      statusClass = 'pulse-bar__fill--warning';
-    }
-
-    const cell = (cls: string, text: string): HTMLTableCellElement => {
-      const td = document.createElement('td');
-      td.className = cls;
-      td.textContent = text;
-      return td;
-    };
-
-    // Spent column styling
-    const tdSpent = document.createElement('td');
-    tdSpent.className = 'col-spent';
-    tdSpent.textContent = currency.format(spent);
-    if (spent > b.limit) {
-      tdSpent.classList.add('value--negative');
-    }
-
-    // Remaining column styling
-    const tdRemaining = document.createElement('td');
-    tdRemaining.className = 'col-remaining';
-    tdRemaining.textContent = currency.format(remaining);
-    if (remaining < 0) {
-      tdRemaining.classList.add('value--negative');
-    }
-
-    // Pulse Column
-    const tdPulse = document.createElement('td');
-    tdPulse.className = 'col-pulse';
-    
-    const wrapper = document.createElement('div');
-    wrapper.className = 'pulse-bar';
-    wrapper.setAttribute('role', 'progressbar');
-    wrapper.setAttribute('aria-valuenow', percent.toString());
-    wrapper.setAttribute('aria-valuemin', '0');
-    wrapper.setAttribute('aria-valuemax', '100');
-    wrapper.setAttribute('aria-label', `${b.category} envelope uses ${percent}%`);
-
-    const fill = document.createElement('div');
-    fill.className = `pulse-bar__fill ${statusClass}`;
-    fill.style.width = `${percent}%`;
-
-    wrapper.appendChild(fill);
-    tdPulse.appendChild(wrapper);
-
-    // Actions Column
-    const tdActions = document.createElement('td');
-    tdActions.className = 'col-actions';
-    
-    const delBtn = document.createElement('button');
-    delBtn.type = 'button';
-    delBtn.className = 'btn btn--delete';
-    delBtn.setAttribute('aria-label', `Delete ${b.category} envelope`);
-    delBtn.textContent = '✕';
-    delBtn.addEventListener('click', () => {
-      budgetRepo.remove(b.id);
-      render(); // budgets are still local (localStorage) — no need to refetch transactions
-    });
-
-    tdActions.appendChild(delBtn);
-
     tr.append(
-      cell('col-category', b.category),
-      cell('col-period', b.period.charAt(0).toUpperCase() + b.period.slice(1)),
-      cell('col-limit', currency.format(b.limit)),
-      tdSpent,
-      tdRemaining,
-      tdPulse,
-      tdActions,
+      cell('col-category', 'Category', b.category),
+      cell('col-period', 'Period', periodName(b.period)),
+      cell('col-limit', 'Limit', currency.format(b.limit)),
+      ...spendingCells(b),
+      cell('col-actions', '',
+        iconButton('btn--edit', `Edit ${b.category} envelope`, ICONS.edit, () => edit(tr, b)),
+        iconButton('btn--delete', `Delete ${b.category} envelope`, ICONS.delete, () => void onDelete(b))),
     );
-
     return tr;
   }
 
-  function renderBreakdown(monthExpenses: Transaction[]): void {
-    el.breakdownBody.textContent = '';
-    
-    const totalMonthSpend = filter.sum(monthExpenses);
-    if (totalMonthSpend === 0) {
-      el.breakdownEmpty.classList.remove('empty-state--hidden');
-      el.breakdownEmpty.removeAttribute('aria-hidden');
-      q('breakdown-table').classList.add('d-none');
+  /** Spent, remaining and the bar, or dashes while the spending isn't known. */
+  function spendingCells(b: Budget): HTMLTableCellElement[] {
+    if (!monthExpenses) {
+      return [
+        cell('col-spent', 'Spent', '—'),
+        cell('col-remaining', 'Remaining', '—'),
+        cell('col-pulse', 'Spending pulse', '—'),
+      ];
+    }
+    const spent = spentOn(b, monthExpenses);
+    const remaining = b.limit - spent;
+    const percent = Math.min(100, Math.round((spent / b.limit) * 100));
+
+    const bar = document.createElement('div');
+    bar.className = 'pulse-bar';
+    bar.setAttribute('role', 'progressbar');
+    bar.setAttribute('aria-valuenow', percent.toString());
+    bar.setAttribute('aria-valuemin', '0');
+    bar.setAttribute('aria-valuemax', '100');
+    bar.setAttribute('aria-label', `${b.category} envelope uses ${percent}%`);
+    const fill = document.createElement('div');
+    fill.className = `pulse-bar__fill pulse-bar__fill--${percent >= 100 ? 'over' : percent >= 75 ? 'warning' : 'ok'}`;
+    fill.style.width = `${percent}%`;
+    bar.appendChild(fill);
+
+    const over = remaining < 0 ? ' value--negative' : '';
+    return [
+      cell(`col-spent${over}`, 'Spent', currency.format(spent)),
+      cell(`col-remaining${over}`, 'Remaining', currency.format(remaining)),
+      cell('col-pulse', 'Spending pulse', bar),
+    ];
+  }
+
+  function edit(tr: HTMLTableRowElement, b: Budget): void {
+    // Copied from the entry row, so the choices and limits can't differ between them.
+    const period = input.period.cloneNode(true) as HTMLSelectElement;
+    period.removeAttribute('id');
+    period.setAttribute('aria-label', 'Period');
+    period.value = b.period;
+    const limit = input.limit.cloneNode() as HTMLInputElement;
+    limit.removeAttribute('id');
+    limit.setAttribute('aria-label', 'Limit');
+    limit.value = b.limit.toFixed(2);
+
+    const cancel = (): void => { hideError(); editing.delete(b.id); render(); };
+    const save = async (): Promise<void> => {
+      if (saveBtn.disabled) return;
+      const value = readLimit(limit.value);
+      if (typeof value === 'string') { showError(value); return; }
+      hideError();
+      saveBtn.disabled = true;
+      try {
+        await budgetRepo.update(b.id, { limit: value, period: period.value as Budget['period'] });
+      } catch (err) {
+        console.error('[budget] failed to update', err);
+        showError(`Could not save: ${reason(err)}.`);
+        saveBtn.disabled = false;
+        return;
+      }
+      editing.delete(b.id);
+      await refresh();
+    };
+    const saveBtn = iconButton('btn--save', 'Save changes', ICONS.save, () => void save());
+
+    for (const field of [period, limit]) {
+      field.addEventListener('keydown', (e: Event) => {
+        const { key } = e as KeyboardEvent;
+        if (key === 'Enter') { e.preventDefault(); void save(); }
+        if (key === 'Escape') { e.preventDefault(); cancel(); }
+      });
+    }
+    editing.set(b.id, tr);
+    tr.replaceChildren(
+      cell('col-category', 'Category', b.category),
+      cell('col-period', 'Period', period),
+      cell('col-limit', 'Limit', limit),
+      ...spendingCells(b),
+      cell('col-actions', '', saveBtn, iconButton('btn--cancel', 'Cancel editing', ICONS.cancel, cancel)),
+    );
+    limit.focus();
+    limit.select();
+  }
+
+  async function onDelete(b: Budget): Promise<void> {
+    const { category, period, limit } = b;
+    try {
+      await budgetRepo.remove(b.id);
+    } catch (err) {
+      console.error('[budget] failed to delete', err);
+      showToast(`Could not delete ${category}. Check your connection and try again.`, { variant: 'error' });
       return;
     }
+    await refresh();
+    const undo = async (): Promise<void> => {
+      try {
+        await budgetRepo.add({ category, period, limit });
+      } catch (err) {
+        console.error('[budget] failed to undo', err);
+        showToast(`Could not bring back ${category}: ${reason(err)}.`, { variant: 'error' });
+        return;
+      }
+      await refresh();
+    };
+    showToast(`${category} envelope deleted.`, { action: { label: 'Undo', onClick: () => void undo() } });
+  }
 
-    el.breakdownEmpty.classList.add('empty-state--hidden');
-    el.breakdownEmpty.setAttribute('aria-hidden', 'true');
-    q('breakdown-table').classList.remove('d-none');
+  function renderBreakdown(): void {
+    const totalMonthSpend = monthExpenses ? filter.sum(monthExpenses) : 0;
+    el.breakdownTable.classList.toggle('d-none', totalMonthSpend === 0);
+    el.breakdownFailed.classList.toggle('empty-state--hidden', !spendingFailed);
+    const empty = monthExpenses !== null && totalMonthSpend === 0;
+    el.breakdownEmpty.classList.toggle('empty-state--hidden', !empty);
+    el.breakdownEmpty.setAttribute('aria-hidden', String(!empty));
+    el.breakdownBody.textContent = '';
+    if (!monthExpenses || totalMonthSpend === 0) return;
 
     // Group expenses by category
     const map: Record<string, number> = {};
@@ -259,69 +317,59 @@ const runInit = () => {
       const pct = Math.round((spent / totalMonthSpend) * 100);
       const tr = document.createElement('tr');
 
-      const tdCat = document.createElement('td');
-      tdCat.className = 'col-category';
-      tdCat.textContent = cat;
-
-      const tdSpent = document.createElement('td');
-      tdSpent.className = 'col-amount';
-      tdSpent.textContent = currency.format(spent);
-
-      const tdPct = document.createElement('td');
-      tdPct.className = 'col-amount';
-      tdPct.textContent = `${pct}%`;
-
-      tr.append(tdCat, tdSpent, tdPct);
+      tr.className = 'tx-row';
+      tr.append(
+        cell('col-category', 'Category', cat),
+        cell('col-amount', 'Spent this month', currency.format(spent)),
+        cell('col-amount', '% of total spending', `${pct}%`),
+      );
       el.breakdownBody.appendChild(tr);
     }
   }
 
-  function onAdd(): void {
+  async function onAdd(): Promise<void> {
+    if (btn.add.disabled) return;
     hideError();
-    const cat = input.category.value;
-    const period = input.period.value as Budget['period'];
-    const limitRaw = input.limit.value.trim();
+    const category = input.category.value;
 
-    if (!cat) {
+    if (!category) {
       showError('Please select a category.');
       input.category.focus();
       return;
     }
-
-    const existing = budgetRepo.getByCategory(cat);
-    if (existing) {
-      showError(`An envelope already exists for ${cat}.`);
+    // The server checks this too; here it can name the category without a round trip.
+    if (budgets?.some(b => b.category === category)) {
+      showError(`An envelope already exists for ${category}.`);
       input.category.focus();
       return;
     }
-
-    const limit = parseFloat(limitRaw);
-    if (isNaN(limit) || limit <= 0) {
-      showError('Limit must be a valid number greater than zero.');
+    const limit = readLimit(input.limit.value);
+    if (typeof limit === 'string') {
+      showError(limit);
       input.limit.focus();
       return;
     }
 
-    if (limit > 1000000) {
-      showError('Limit must be under $1,000,000.');
-      input.limit.focus();
+    btn.add.disabled = true; // a second Enter while saving would send it twice
+    try {
+      await budgetRepo.add({ category, period: input.period.value as Budget['period'], limit });
+    } catch (err) {
+      console.error('[budget] failed to add', err);
+      showError(`Could not save: ${reason(err)}.`);
+      // It may have been added on another device, so show what's there now.
+      loadBudgets().catch(() => { /* the error above already says it */ });
       return;
+    } finally {
+      btn.add.disabled = false;
     }
-
-    budgetRepo.add({
-      category: cat,
-      period,
-      limit,
-    });
-
     input.category.value = '';
     input.limit.value = '';
     input.category.focus();
-    render(); // budgets are still local (localStorage) — no need to refetch transactions
+    await refresh();
   }
 
   // Wire events
-  btn.add.addEventListener('click', onAdd);
+  btn.add.addEventListener('click', () => void onAdd());
   btn.currency.addEventListener('click', () => {
     activeCurrency = activeCurrency === 'CAD' ? 'USD' : 'CAD';
     write(STORAGE_KEYS.CURRENCY, activeCurrency);
@@ -330,10 +378,19 @@ const runInit = () => {
   });
 
   btn.export.addEventListener('click', async () => {
-    const budgets = budgetRepo.getAll();
-    const monthExpenses = filter.byType(filter.thisMonth(await txRepo.getAll()), 'expense');
-    const rows = budgets.map(b => {
-      const spent = filter.sum(filter.byCategory(monthExpenses, b.category));
+    let all: Budget[];
+    let expenses: Transaction[];
+    try {
+      const [latest, transactions] = await Promise.all([budgetRepo.getAll(), txRepo.getAll()]);
+      all = latest;
+      expenses = filter.byType(filter.thisMonth(transactions), 'expense');
+    } catch (err) {
+      console.error('[budget] failed to export', err);
+      showToast('Could not export. Check your connection and try again.', { variant: 'error' });
+      return;
+    }
+    const rows = all.map(b => {
+      const spent = spentOn(b, expenses);
       return {
         Category:  b.category,
         Period:    b.period,
@@ -349,21 +406,20 @@ const runInit = () => {
     inp.addEventListener('keydown', (e: Event) => {
       if ((e as KeyboardEvent).key === 'Enter') {
         e.preventDefault();
-        onAdd();
+        void onAdd();
       }
     });
   });
 
-  // Transactions now live on the backend (not localStorage), so there's no local key to
-  // listen for there anymore — budgets and currency still live in localStorage and sync
-  // across tabs this way.
+  // Budgets and transactions come from the API. Only the currency, and old budgets still
+  // waiting to be moved, are in localStorage and sync across tabs this way.
   window.addEventListener('storage', (e) => {
     if (e.key === STORAGE_KEYS.CURRENCY) {
       activeCurrency = read<string>(STORAGE_KEYS.CURRENCY) ?? DEFAULT_CURRENCY;
       applyCurrency(activeCurrency);
       render(); // formatting-only change — re-render cached data, no refetch
     } else if (e.key === STORAGE_KEYS.BUDGETS) {
-      render(); // budgets are local — no transaction refetch needed
+      renderOldBudgets();
     }
   });
 
@@ -385,6 +441,7 @@ const runInit = () => {
   el.period.textContent = new Date().toLocaleDateString('en-CA', { month: 'long', year: 'numeric' });
   applyCurrency(activeCurrency);
   void refresh();
+  void loadSpending();
 };
 
 if (document.readyState === 'loading') {

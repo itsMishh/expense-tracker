@@ -26,8 +26,8 @@ public class TenantContext {
 
     /**
      * Puts the current transaction under the `tenant_isolation` RLS policies
-     * (V4__enforce_tenant_id_and_rls.sql, V6__add_accounts.sql, V7__add_bills.sql). Sets the user id the
-     * policies read, and switches to `pennyso_app` (V5__app_role_for_rls.sql), because
+     * (V4__enforce_tenant_id_and_rls.sql, V6__add_accounts.sql, V7__add_bills.sql,
+     * V8__add_budgets.sql). Sets the user id the policies read, and switches to `pennyso_app` (V5__app_role_for_rls.sql), because
      * Postgres doesn't apply policies to the table owner or a superuser. The `true`
      * (is_local) scopes both to this transaction, so neither leaks to the next request
      * that reuses the pooled connection.

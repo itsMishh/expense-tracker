@@ -739,8 +739,9 @@ textarea.entry-input {
 }
 
 /* ── Accounts ──────────────────────────────────────────── */
-/* The stacked phone layout sets display on every row, which would undo [hidden]. */
-.expense-table tr[hidden] { display: none; }
+/* The stacked phone layout sets display on every row, which would undo hiding one. */
+.expense-table tr[hidden],
+.expense-table .entry-error-row--hidden { display: none; }
 
 .expense-table .accounts__empty {
   color: var(--text-secondary);
@@ -810,4 +811,26 @@ textarea.entry-input {
   .bills .entry-row .bills__status,
   .bills .entry-row .bills__paid { display: none; }
   .bills .tx-row td > * { text-align: right; }
+}
+
+/* ── Budget ────────────────────────────────────────────── */
+@media (min-width: 601px) {
+  .budget-table .col-period { width: 12%; }
+  .budget-table .col-limit  { width: 14%; }
+}
+
+.budget-table .value--negative { color: var(--color-expense); }
+.budget__note {
+  margin: calc(-1 * var(--space-md)) 0 var(--space-xl);
+  max-width: 70ch;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 600px) {
+  .budget-table .entry-row td[aria-hidden] { display: none; }
+  .budget-table .tx-row .pulse-bar,
+  .budget-table .tx-row .entry-input,
+  .budget-table .tx-row .entry-select { width: 55%; }
+  .tx-row .budget__status { gap: var(--space-md); text-align: right; }
 }
