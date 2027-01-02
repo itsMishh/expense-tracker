@@ -88,7 +88,7 @@ export function initSingleTypePage(config: SingleTypePageConfig): void {
     const categoryOptions = q<HTMLDataListElement>('input-category-options');
 
     const btn = {
-      add:      q('btn-add'),
+      add:      q<HTMLButtonElement>('btn-add'),
       currency: q('btn-currency-toggle'),
       export:   q('btn-export'),
       import:   q('btn-import'),
@@ -319,6 +319,7 @@ export function initSingleTypePage(config: SingleTypePageConfig): void {
     }
 
     async function onAdd(): Promise<void> {
+      if (btn.add.disabled) return;
       hideError();
       const desc   = input.desc.value.trim();
       const amount = input.amount.value.trim();
@@ -328,12 +329,15 @@ export function initSingleTypePage(config: SingleTypePageConfig): void {
       const err = validate({ desc, amount, date });
       if (err) { showError(err); input.desc.focus(); return; }
 
+      btn.add.disabled = true; // a second Enter while saving would add it twice
       try {
         await repo.add({ description: desc, amount: parseFloat(amount), type: config.txType, category: cat, date });
       } catch (e) {
         console.error(`[${config.logTag}] failed to add transaction`, e);
         showError('Could not save — check your connection and try again.');
         return;
+      } finally {
+        btn.add.disabled = false;
       }
       rememberCategory(cat);
 

@@ -80,4 +80,21 @@ test.describe('authentication', () => {
 
     await expect(page).toHaveURL(/index\.html$/);
   });
+
+  test('a token the server no longer accepts sends the user to log in again', async ({ page }) => {
+    const email = await signUp(page);
+    // What an expired login looks like to the page: a stored session the API turns away.
+    await page.evaluate(() => {
+      const session = JSON.parse(localStorage.getItem('ec_auth_session')!);
+      localStorage.setItem('ec_auth_session', JSON.stringify({ ...session, token: 'expired' }));
+    });
+
+    await page.reload();
+    await expect(page).toHaveURL(/login\.html$/);
+
+    await page.fill('#input-email', email);
+    await page.fill('#input-password', PASSWORD);
+    await page.click('#btn-login');
+    await expect(page).toHaveURL(/index\.html$/);
+  });
 });

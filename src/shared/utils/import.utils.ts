@@ -79,18 +79,33 @@ function normalizeType(raw: unknown): TransactionType | null {
   return null;
 }
 
-/** Strips currency symbols, thousands separators, and stray whitespace; "(12.34)" (the
- *  accounting convention for negative) becomes -12.34. Returns NaN if nothing usable. */
+/**
+ * Reads digits that may contain thousands and decimal separators in either style:
+ * "1,234.56" and "1.234,56" are the same amount. A lone comma is a decimal point
+ * ("12,50") unless it groups thousands ("1,250"). Returns NaN for anything else, so
+ * the row is reported rather than imported with a guessed amount.
+ */
+function parseSeparatedNumber(s: string): number {
+  if (/^(\d+\.?\d*|\.\d+)$/.test(s)) return parseFloat(s);
+  // Grouped thousands, including the Indian style ("1,00,000").
+  if (/^[1-9]\d{0,2}(,\d{2,3})*,\d{3}(\.\d*)?$/.test(s)) return parseFloat(s.replace(/,/g, ''));
+  if (/^[1-9]\d{0,2}(\.\d{3})+,\d*$/.test(s) || /^[1-9]\d{0,2}(\.\d{3}){2,}$/.test(s)) {
+    return parseFloat(s.replace(/\./g, '').replace(',', '.'));
+  }
+  if (/^(\d+,\d*|,\d+)$/.test(s)) return parseFloat(s.replace(',', '.'));
+  return NaN;
+}
+
+/** Strips currency symbols and stray whitespace; "(12.34)" (the accounting convention
+ *  for negative) becomes -12.34. Returns NaN if nothing usable. */
 function normalizeAmount(raw: unknown): number {
   if (typeof raw === 'number') return raw;
   const original = String(raw ?? '').trim();
-  if (!original) return NaN;
   const isParenNegative = /^\(.*\)$/.test(original);
-  const stripped = (isParenNegative ? original.slice(1, -1) : original).replace(/[^0-9.\-]/g, '');
-  if (!stripped) return NaN;
-  const n = parseFloat(stripped);
-  if (isNaN(n)) return NaN;
-  return isParenNegative ? -Math.abs(n) : n;
+  const stripped = original.replace(/[^0-9.,\-]/g, '');
+  const isNegative = isParenNegative || stripped.startsWith('-');
+  const n = parseSeparatedNumber(stripped.replace(/^-/, ''));
+  return isNegative ? -n : n;
 }
 
 function pad2(n: number): string {

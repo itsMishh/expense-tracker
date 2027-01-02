@@ -76,7 +76,7 @@ class BudgetApiTest extends AbstractIntegrationTest {
     @Test
     void rejectsARequestWithNoToken() {
         assertThat(rest.exchange("/api/budgets", GET, HttpEntity.EMPTY, String.class).getStatusCode())
-            .isEqualTo(HttpStatus.FORBIDDEN);
+            .isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 
     @Test
