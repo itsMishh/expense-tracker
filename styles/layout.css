@@ -372,11 +372,6 @@ main {
 
 .footer__link:hover { color: var(--text-primary); }
 
-.footer__security {
-  font-size: 0.75rem;
-  color: var(--text-muted);
-}
-
 /* ── Responsive ────────────────────────────────────────── */
 /* Between the phone menu and full width, tighten the links so they all fit. */
 @media (min-width: 769px) and (max-width: 1040px) {
