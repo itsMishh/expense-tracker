@@ -55,6 +55,22 @@ test.describe('budgets', () => {
     await expect(envelope(page, 'Food')).toHaveCount(1);
   });
 
+  test('budgets saved before they were kept per account are not lost to the first login', async ({ page }) => {
+    await signUp(page);
+    await page.evaluate(() => localStorage.setItem('ec_budgets', JSON.stringify([
+      { id: 'old', category: 'Health', limit: 80, period: 'monthly', createdAt: '2026-08-01T00:00:00.000Z' },
+    ])));
+    await page.goto('/budget.html');
+    await page.getByRole('button', { name: 'Delete Health envelope' }).click();
+    await page.reload();
+    await expect(page.locator('#envelope-count')).toHaveText('0 envelopes');
+
+    await page.click('#btn-logout');
+    await signUp(page);
+    await page.goto('/budget.html');
+    await expect(envelope(page, 'Health')).toHaveCount(1);
+  });
+
   test('a budget added in one tab shows up in another', async ({ page, context }) => {
     await signUp(page);
     await page.goto('/budget.html');

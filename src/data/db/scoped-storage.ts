@@ -10,7 +10,7 @@
 // Fails closed: with no session there is no account to attribute data to, so reads
 // return null and writes are dropped rather than falling back to a shared key. Every
 // caller runs behind requireAuth(), so that path should not come up in practice.
-import { read, write, remove } from './local-storage.js';
+import { read, write } from './local-storage.js';
 import { getSession } from '../../auth/auth.service.js';
 
 /** The real localStorage key, for matching `storage` events from another tab. */
@@ -20,17 +20,15 @@ export function scopedKey(key: string): string | null {
 }
 
 /**
- * Moves a pre-namespacing value under the current account's key, once.
+ * Copies a pre-namespacing value under the current account's key, once.
  *
- * Data written before this module existed sits under the bare key. The account
- * that finds it is the one that has been using this browser, so it adopts it —
- * otherwise budgets saved before the upgrade would look deleted.
+ * Data written before this module existed sits under the bare key, with nothing to say
+ * whose it is. It is left in place, because on a shared browser the first account to
+ * log in may not be the one that wrote it, and moving it would lose it for the owner.
  */
 function adoptLegacyValue<T>(key: string, scoped: string): T | null {
   const legacy = read<T>(key);
-  if (legacy === null) return null;
-  write(scoped, legacy);
-  remove(key);
+  if (legacy !== null) write(scoped, legacy);
   return legacy;
 }
 
