@@ -1,5 +1,6 @@
 package com.pennyso.backend.tenant;
 
+import com.pennyso.backend.db.DbConstants;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,13 +33,13 @@ public class TenantProvisioningService {
     public UUID provisionPersonalTenant(UUID userId) {
         TenantEntity tenant = new TenantEntity();
         tenant.setName("Personal");
-        tenant.setType("PERSONAL");
+        tenant.setType(DbConstants.TenantType.PERSONAL);
         tenant = tenantRepo.save(tenant);
 
         TenantMemberEntity member = new TenantMemberEntity();
         member.setTenantId(tenant.getId());
         member.setUserId(userId);
-        member.setRole("OWNER");
+        member.setRole(DbConstants.TenantRole.OWNER);
         memberRepo.save(member);
 
         return tenant.getId();

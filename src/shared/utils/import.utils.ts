@@ -6,6 +6,7 @@
 // year-less date, or a slash-date that could be MM/DD or DD/MM). Those cases are
 // surfaced to the caller instead of guessed at; see ambiguousDates/needsFormat below.
 import type { NewTransaction, TransactionType } from '../../core/types/index.js';
+import { DB_LIMITS } from '../../core/constants/db.constants.js';
 import { promptModalInput, promptModalChoice } from './modal.utils.js';
 import { isRealDate } from './date.utils.js';
 
@@ -332,8 +333,13 @@ export async function parseTransactionsFile(
     if (!description) { errors.push({ row: rowNum, message: 'missing Description' }); return; }
     if (isNaN(amount)) { errors.push({ row: rowNum, message: 'missing or invalid Amount' }); return; }
     if (amount <= 0) { errors.push({ row: rowNum, message: 'Amount must be greater than 0' }); return; }
-    if (amount > 999_999_999.99) { errors.push({ row: rowNum, message: 'Amount is too large' }); return; }
+    if (amount > DB_LIMITS.AMOUNT_MAX) { errors.push({ row: rowNum, message: 'Amount is too large' }); return; }
     if (!type) { errors.push({ row: rowNum, message: `Type must be "Income" or "Expense" (got "${String(get(row, 'Type') ?? '')}")` }); return; }
+    // Length is bounded by the column, not by taste: a spreadsheet cell longer than
+    // the VARCHAR would otherwise be accepted here and fail at the database, which
+    // reaches the user as a failed import with a 500 rather than a named bad row.
+    if (description.length > DB_LIMITS.DESCRIPTION_MAX) { errors.push({ row: rowNum, message: `Description is longer than ${DB_LIMITS.DESCRIPTION_MAX} characters` }); return; }
+    if (category.length > DB_LIMITS.CATEGORY_MAX) { errors.push({ row: rowNum, message: `Category is longer than ${DB_LIMITS.CATEGORY_MAX} characters` }); return; }
     if (dateResult.kind === 'needsYear') { ambiguousDates.push({ row: rowNum, message: `"${String(rawDate ?? '')}" has no year` }); return; }
     if (dateResult.kind === 'needsDateOrder') { ambiguousDateOrder.push({ row: rowNum, message: `"${String(rawDate ?? '')}" could be MM/DD or DD/MM` }); return; }
     if (dateResult.kind === 'invalid') { errors.push({ row: rowNum, message: `unrecognized Date value ("${String(rawDate ?? '')}")` }); return; }
@@ -342,7 +348,7 @@ export async function parseTransactionsFile(
       description,
       amount,
       type,
-      category: category as NewTransaction['category'],
+      category,
       date: dateResult.date,
     });
   });

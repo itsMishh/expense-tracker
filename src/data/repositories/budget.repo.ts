@@ -1,16 +1,18 @@
 import type { Budget, NewBudget } from '../../core/types/index.js';
 import { STORAGE_KEYS } from '../../core/constants/constants.js';
 import { generateId } from '../../shared/utils/id.utils.js';
-import { read, write } from '../db/local-storage.js';
+import { readScoped, writeScoped } from '../db/scoped-storage.js';
 
 const KEY = STORAGE_KEYS.BUDGETS;
 
+// Budgets are per-account (see scoped-storage.ts) — a shared browser must not
+// carry one person's envelopes over to the next.
 function load(): Budget[] {
-  return read<Budget[]>(KEY) ?? [];
+  return readScoped<Budget[]>(KEY) ?? [];
 }
 
 function save(data: Budget[]): boolean {
-  return write(KEY, data);
+  return writeScoped(KEY, data);
 }
 
 export function getAll(): Budget[] {

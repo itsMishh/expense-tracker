@@ -21,7 +21,3 @@ export function write<T>(key: string, value: T): boolean {
 export function remove(key: string): void {
   localStorage.removeItem(key);
 }
-
-export function wipe(keys: readonly string[]): void {
-  keys.forEach(remove);
-}

@@ -7,6 +7,7 @@ import { read, write } from '../data/db/local-storage.js';
 import { todayISO, formatDateShort } from '../shared/utils/date.utils.js';
 import { validate } from '../shared/utils/validation.utils.js';
 import { STORAGE_KEYS, CURRENCIES, DEFAULT_CURRENCY, EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '../core/constants/constants.js';
+import { isTransactionType } from '../core/constants/db.constants.js';
 import type { Account, Bill, Transaction } from '../core/types/index.js';
 import { initContactForm } from './utils/contact.utils.js';
 import { netWorth } from './utils/net-worth.utils.js';
@@ -334,12 +335,15 @@ export function init(config: PageConfig): void {
         saveBtn.addEventListener('click', async () => {
           const newDesc = inputDesc.value.trim();
           const newAmount = inputAmount.value.trim();
-          const newType = selectType.value as Transaction['type'];
           const newCat = inputCategory.value.trim();
           const newDate = inputDate.value;
 
           const err = validate({ desc: newDesc, amount: newAmount, date: newDate });
           if (err) { showError(err); return; }
+          // transactions.type is a CHECK-constrained column — check the value rather
+          // than asserting it, so a stale <option> can't reach the database.
+          if (!isTransactionType(selectType.value)) { showError('Type must be income or expense.'); return; }
+          const newType = selectType.value;
           hideError();
 
           const oldTx = { ...tx };
@@ -347,7 +351,7 @@ export function init(config: PageConfig): void {
             description: newDesc,
             amount: parseFloat(newAmount),
             type: newType,
-            category: newCat as Transaction['category'],
+            category: newCat,
             date: newDate,
           });
 
@@ -399,19 +403,20 @@ export function init(config: PageConfig): void {
       hideError();
       const desc   = input.desc.value.trim();
       const amount = input.amount.value.trim();
-      const type   = input.type.value as Transaction['type'];
       const cat    = input.category.value.trim() || 'Other';
       const date   = input.date.value;
 
       const err = validate({ desc, amount, date });
       if (err) { showError(err); input.desc.focus(); return; }
+      if (!isTransactionType(input.type.value)) { showError('Type must be income or expense.'); return; }
+      const type = input.type.value;
 
       try {
         await repo.add({
           description: desc,
           amount: parseFloat(amount),
           type,
-          category: cat as Transaction['category'],
+          category: cat,
           date,
         });
       } catch (e) {

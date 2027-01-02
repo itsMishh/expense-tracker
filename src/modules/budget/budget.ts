@@ -3,7 +3,8 @@ import * as txRepo     from '../../data/repositories/transaction.repo.js';
 import * as filter     from '../../data/filters/transaction.filter.js';
 import * as currency   from '../../shared/utils/currency.utils.js';
 import { read, write } from '../../data/db/local-storage.js';
-import { STORAGE_KEYS, CURRENCIES, DEFAULT_CURRENCY } from '../../core/constants/constants.js';
+import { scopedKey } from '../../data/db/scoped-storage.js';
+import { STORAGE_KEYS, CURRENCIES, DEFAULT_CURRENCY, BUDGET_THRESHOLDS } from '../../core/constants/constants.js';
 import type { Budget, Transaction } from '../../core/types/index.js';
 import { initContactForm } from '../../shared/utils/contact.utils.js';
 import { showToast } from '../../shared/utils/toast.utils.js';
@@ -69,14 +70,37 @@ const runInit = () => {
     el.errorRow.setAttribute('aria-hidden', 'true');
   }
 
-  let cachedMonthExpenses: Transaction[] = [];
+  // Every expense, not just this month's: an envelope is measured over its own
+  // period, so the window can't be applied once up front — see spentOn().
+  let cachedExpenses: Transaction[] = [];
   let refreshSeq = 0;
+
+  /**
+   * Expenses inside the window a budget of this period is measured over.
+   * A weekly envelope compared against a whole month of spending reads as
+   * roughly four times over budget, which is what it did before this existed.
+   */
+  function expensesInPeriod(period: Budget['period']): Transaction[] {
+    return period === 'weekly'
+      ? filter.thisWeek(cachedExpenses)
+      : filter.thisMonth(cachedExpenses);
+  }
+
+  /** What has been spent against one envelope, over that envelope's own period. */
+  function spentOn(b: Budget): number {
+    return filter.sum(filter.byCategory(expensesInPeriod(b.period), b.category));
+  }
+
+  /** Percentage of an envelope's limit used, uncapped so "over" stays visible. */
+  function percentUsed(b: Budget): number {
+    return b.limit > 0 ? (spentOn(b) / b.limit) * 100 : 0;
+  }
 
   function render(): void {
     const budgets = budgetRepo.getAll();
-    renderSummary(budgets, cachedMonthExpenses);
-    renderEnvelopes(budgets, cachedMonthExpenses);
-    renderBreakdown(cachedMonthExpenses);
+    renderSummary(budgets);
+    renderEnvelopes(budgets);
+    renderBreakdown(filter.thisMonth(cachedExpenses));
   }
 
   async function refresh(): Promise<void> {
@@ -90,17 +114,17 @@ const runInit = () => {
       return;
     }
     if (seq !== refreshSeq) return; // a newer refresh() already landed; drop this stale response
-    cachedMonthExpenses = filter.byType(filter.thisMonth(transactions), 'expense');
+    cachedExpenses = filter.byType(transactions, 'expense');
     render();
   }
 
-  function renderSummary(budgets: Budget[], monthExpenses: Transaction[]): void {
+  function renderSummary(budgets: Budget[]): void {
     let totalBudget = 0;
     let totalSpent = 0;
 
     for (const b of budgets) {
       totalBudget += b.limit;
-      totalSpent += filter.sum(filter.byCategory(monthExpenses, b.category));
+      totalSpent += spentOn(b);
     }
 
     const remaining = totalBudget - totalSpent;
@@ -113,17 +137,16 @@ const runInit = () => {
     // Calculate maximum envelope usage ratio for micro-copy message
     let maxPercent = 0;
     for (const b of budgets) {
-      const spent = filter.sum(filter.byCategory(monthExpenses, b.category));
-      const percent = b.limit > 0 ? (spent / b.limit) * 100 : 0;
+      const percent = percentUsed(b);
       if (percent > maxPercent) {
         maxPercent = percent;
       }
     }
 
-    if (maxPercent >= 100) {
+    if (maxPercent >= BUDGET_THRESHOLDS.DANGER) {
       el.statusMsg.textContent = "Whoops. Your wallet is crying a little bit, but we’ll figure it out together.";
       el.statusMsg.style.color = "var(--color-expense)";
-    } else if (maxPercent >= 75) {
+    } else if (maxPercent >= BUDGET_THRESHOLDS.WARNING) {
       el.statusMsg.textContent = "Careful, your wallet is crying a little bit, but we’ll figure it out together.";
       el.statusMsg.style.color = "var(--color-savings)";
     } else {
@@ -132,30 +155,32 @@ const runInit = () => {
     }
   }
 
-  function renderEnvelopes(budgets: Budget[], monthExpenses: Transaction[]): void {
+  function renderEnvelopes(budgets: Budget[]): void {
     el.budgetBody.textContent = '';
     el.count.textContent = `${budgets.length} envelope${budgets.length === 1 ? '' : 's'}`;
     el.empty.classList.toggle('empty-state--hidden', budgets.length > 0);
     el.empty.setAttribute('aria-hidden', budgets.length > 0 ? 'true' : 'false');
 
     for (const b of budgets) {
-      el.budgetBody.appendChild(buildEnvelopeRow(b, monthExpenses));
+      el.budgetBody.appendChild(buildEnvelopeRow(b));
     }
   }
 
-  function buildEnvelopeRow(b: Budget, monthExpenses: Transaction[]): HTMLTableRowElement {
+  function buildEnvelopeRow(b: Budget): HTMLTableRowElement {
     const tr = document.createElement('tr');
     tr.dataset['id'] = b.id;
 
-    const spent = filter.sum(filter.byCategory(monthExpenses, b.category));
+    const spent = spentOn(b);
     const remaining = b.limit - spent;
-    const percent = b.limit > 0 ? Math.min(100, Math.round((spent / b.limit) * 100)) : 0;
+    // The bar is capped at 100% because it can't render wider than its track;
+    // the status below is decided on the true figure, so 300% still reads "over".
+    const percent = Math.min(100, Math.round(percentUsed(b)));
 
     // Determine pulse indicator status
     let statusClass = 'pulse-bar__fill--ok';
-    if (percent >= 100) {
+    if (percentUsed(b) >= BUDGET_THRESHOLDS.DANGER) {
       statusClass = 'pulse-bar__fill--over';
-    } else if (percent >= 75) {
+    } else if (percentUsed(b) >= BUDGET_THRESHOLDS.WARNING) {
       statusClass = 'pulse-bar__fill--warning';
     }
 
@@ -331,9 +356,11 @@ const runInit = () => {
 
   btn.export.addEventListener('click', async () => {
     const budgets = budgetRepo.getAll();
-    const monthExpenses = filter.byType(filter.thisMonth(await txRepo.getAll()), 'expense');
+    // Refresh the cache first so the exported figures come from spentOn() — the same
+    // period-aware calculation the table shows, rather than a second monthly-only one.
+    await refresh();
     const rows = budgets.map(b => {
-      const spent = filter.sum(filter.byCategory(monthExpenses, b.category));
+      const spent = spentOn(b);
       return {
         Category:  b.category,
         Period:    b.period,
@@ -362,7 +389,7 @@ const runInit = () => {
       activeCurrency = read<string>(STORAGE_KEYS.CURRENCY) ?? DEFAULT_CURRENCY;
       applyCurrency(activeCurrency);
       render(); // formatting-only change — re-render cached data, no refetch
-    } else if (e.key === STORAGE_KEYS.BUDGETS) {
+    } else if (e.key === scopedKey(STORAGE_KEYS.BUDGETS)) {
       render(); // budgets are local — no transaction refetch needed
     }
   });

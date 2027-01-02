@@ -1,5 +1,6 @@
 package com.pennyso.backend.auth;
 
+import com.pennyso.backend.db.DbConstants;
 import com.pennyso.backend.tenant.TenantProvisioningService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -44,6 +45,12 @@ public class AuthController {
 
         if (email.isBlank() || !email.contains("@")) {
             return ResponseEntity.badRequest().body(Map.of("error", "a valid email is required"));
+        }
+        // users.email is VARCHAR(255); past that the insert fails at the database
+        // rather than here, which would surface to the caller as a 500.
+        if (email.length() > DbConstants.Limits.EMAIL_MAX) {
+            return ResponseEntity.badRequest().body(Map.of(
+                "error", "email must be " + DbConstants.Limits.EMAIL_MAX + " characters or fewer"));
         }
         if (password == null || password.length() < 8) {
             return ResponseEntity.badRequest().body(Map.of("error", "password must be at least 8 characters"));

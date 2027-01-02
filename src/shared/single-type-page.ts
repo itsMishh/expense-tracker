@@ -270,7 +270,7 @@ export function initSingleTypePage(config: SingleTypePageConfig): void {
           const updated = await repo.update(tx.id, {
             description: newDesc,
             amount: parseFloat(newAmount),
-            category: newCat as Transaction['category'],
+            category: newCat,
             date: newDate,
           });
 
@@ -329,7 +329,7 @@ export function initSingleTypePage(config: SingleTypePageConfig): void {
       if (err) { showError(err); input.desc.focus(); return; }
 
       try {
-        await repo.add({ description: desc, amount: parseFloat(amount), type: config.txType, category: cat as Transaction['category'], date });
+        await repo.add({ description: desc, amount: parseFloat(amount), type: config.txType, category: cat, date });
       } catch (e) {
         console.error(`[${config.logTag}] failed to add transaction`, e);
         showError('Could not save — check your connection and try again.');
