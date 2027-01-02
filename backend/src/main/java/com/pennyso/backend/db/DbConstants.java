@@ -34,6 +34,16 @@ public final class DbConstants {
         private TransactionType() {}
     }
 
+    /** budgets.period — CHECK (period IN (...)), main/V8__add_budgets.sql. */
+    public static final class BudgetPeriod {
+        public static final String MONTHLY = "monthly";
+        public static final String WEEKLY  = "weekly";
+
+        public static final Set<String> ALL = Set.of(MONTHLY, WEEKLY);
+
+        private BudgetPeriod() {}
+    }
+
     /** tenants.type — CHECK (type IN (...)), main/V3__add_tenants.sql. */
     public static final class TenantType {
         public static final String PERSONAL     = "PERSONAL";
@@ -79,6 +89,10 @@ public final class DbConstants {
         public static final int TRANSACTION_CATEGORY_MAX = 50;
         /** transactions.amount NUMERIC(12,2) — main/V1__init.sql: 10 digits left of the point. */
         public static final String TRANSACTION_AMOUNT_MAX = "999999999.99";
+        /** budgets.category VARCHAR(50) — main/V8__add_budgets.sql. */
+        public static final int BUDGET_CATEGORY_MAX = 50;
+        /** budgets.limit_amount CHECK (limit_amount <= 1000000) — main/V8__add_budgets.sql. */
+        public static final String BUDGET_LIMIT_MAX = "1000000";
         /** users.email VARCHAR(255) — customer-master/V1__init.sql. */
         public static final int EMAIL_MAX = 255;
         /** tenants.name VARCHAR(255) — main/V3__add_tenants.sql. */

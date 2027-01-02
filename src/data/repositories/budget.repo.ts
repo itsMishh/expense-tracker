@@ -1,44 +1,22 @@
+// Budget envelopes, stored by the API. Every call rejects on failure, like account.repo.ts.
 import type { Budget, NewBudget } from '../../core/types/index.js';
-import { STORAGE_KEYS } from '../../core/constants/constants.js';
-import { generateId } from '../../shared/utils/id.utils.js';
-import { readScoped, writeScoped } from '../db/scoped-storage.js';
+import { apiGet, apiPost, apiPut, apiDelete } from '../db/api-client.js';
 
-const KEY = STORAGE_KEYS.BUDGETS;
+// Lets other open tabs know there's something new to load.
+const channel = new BroadcastChannel('pennyso-budgets');
 
-// Budgets are per-account (see scoped-storage.ts) — a shared browser must not
-// carry one person's envelopes over to the next.
-function load(): Budget[] {
-  return readScoped<Budget[]>(KEY) ?? [];
+async function announced<T>(change: Promise<T>): Promise<T> {
+  const result = await change;
+  channel.postMessage('changed');
+  return result;
 }
 
-function save(data: Budget[]): boolean {
-  return writeScoped(KEY, data);
-}
+export const getAll = (): Promise<Budget[]> => apiGet('/budgets');
+export const add    = (data: NewBudget): Promise<Budget> => announced(apiPost('/budgets', data));
+export const update = (id: string, data: Partial<NewBudget>): Promise<Budget> => announced(apiPut(`/budgets/${id}`, data));
+export const remove = (id: string): Promise<Budget> => announced(apiDelete(`/budgets/${id}`));
 
-export function getAll(): Budget[] {
-  return load();
-}
-
-export function getByCategory(category: string): Budget | null {
-  return load().find(b => b.category === category) ?? null;
-}
-
-export function add(data: NewBudget): Budget {
-  const budget: Budget = {
-    ...data,
-    id:        generateId('bgt'),
-    createdAt: new Date().toISOString(),
-  };
-  const all = load();
-  all.push(budget);
-  save(all);
-  return budget;
-}
-
-export function remove(id: string): boolean {
-  const all = load();
-  const idx = all.findIndex(b => b.id === id);
-  if (idx === -1) return false;
-  all.splice(idx, 1);
-  return save(all);
+/** Calls back when another tab of this browser saved a change. */
+export function onChangeInAnotherTab(callback: () => void): void {
+  channel.addEventListener('message', callback);
 }

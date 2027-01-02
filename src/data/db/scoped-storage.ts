@@ -1,7 +1,7 @@
 // Per-account localStorage.
 //
-// Budgets and custom categories are personal data that still lives in the browser
-// rather than the backend. localStorage is scoped to the origin, not to the signed-in
+// Custom categories are personal data that still lives in the browser rather than the
+// backend, and so do budgets nobody has moved to their account yet (local-budgets.ts). localStorage is scoped to the origin, not to the signed-in
 // account, so under a single shared key the next person to log in on this browser
 // inherits the previous person's budgets and categories. Namespacing by account keeps
 // each person's data to themselves — and, unlike clearing it on logout, keeps it there

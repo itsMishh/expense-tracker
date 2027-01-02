@@ -1,5 +1,6 @@
 export const STORAGE_KEYS = {
   TRANSACTIONS:      'ec_transactions',
+  // Only for moving old budgets into an account. See data/repositories/local-budgets.ts.
   BUDGETS:           'ec_budgets',
   CURRENCY:          'ec_currency',
   AUTH_SESSION:      'ec_auth_session',

@@ -13,12 +13,7 @@
 /** transactions.type — CHECK (type IN (...)), main/V1__init.sql. */
 export const TRANSACTION_TYPES = ['expense', 'income'] as const;
 
-/**
- * Budget periods are not a database column yet — budgets still live in
- * localStorage — but `period` decides how a budget's spend is measured, which is
- * the same kind of discriminator, and it moves server-side with the rest of the
- * budget model. It lives here so there is one list to extend when it does.
- */
+/** budgets.period — CHECK (period IN (...)), main/V8__add_budgets.sql. */
 export const BUDGET_PERIODS = ['monthly', 'weekly'] as const;
 
 /**
@@ -36,6 +31,8 @@ export const DB_LIMITS = {
   CATEGORY_MAX: 50,
   /** transactions.amount NUMERIC(12,2) — 10 digits left of the decimal point */
   AMOUNT_MAX: 999_999_999.99,
+  /** budgets.limit_amount CHECK (limit_amount <= 1000000) */
+  BUDGET_LIMIT_MAX: 1_000_000,
 } as const;
 
 export type TransactionType = typeof TRANSACTION_TYPES[number];

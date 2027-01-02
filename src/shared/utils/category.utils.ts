@@ -4,7 +4,7 @@
 import { readScoped, writeScoped } from '../../data/db/scoped-storage.js';
 import { STORAGE_KEYS, EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '../../core/constants/constants.js';
 
-// Per-account, like budgets: a category someone typed is their own data, and
+// Per-account: a category someone typed is their own data, and
 // should not show up as a suggestion for the next person on this browser.
 function getCustomCategories(): string[] {
   return readScoped<string[]>(STORAGE_KEYS.CUSTOM_CATEGORIES) ?? [];
