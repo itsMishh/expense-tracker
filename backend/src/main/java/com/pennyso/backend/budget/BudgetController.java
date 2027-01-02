@@ -1,5 +1,6 @@
 package com.pennyso.backend.budget;
 
+import com.pennyso.backend.db.DbConstants;
 import com.pennyso.backend.tenant.TenantContext;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -18,7 +19,7 @@ import java.util.UUID;
 @RequestMapping("/api/budgets")
 public class BudgetController {
 
-    private static final BigDecimal MAX_LIMIT = new BigDecimal("1000000");
+    private static final BigDecimal MAX_LIMIT = new BigDecimal(DbConstants.Limits.BUDGET_LIMIT_MAX);
 
     private final BudgetRepository repo;
     private final TenantContext tenantContext;
@@ -100,7 +101,9 @@ public class BudgetController {
     private static String validate(BudgetRequest req) {
         if (req.category() != null) {
             if (req.category().isBlank()) return "category is required";
-            if (req.category().trim().length() > 50) return "category must be 50 characters or fewer";
+            if (req.category().trim().length() > DbConstants.Limits.BUDGET_CATEGORY_MAX) {
+                return "category must be " + DbConstants.Limits.BUDGET_CATEGORY_MAX + " characters or fewer";
+            }
         }
         if (req.limit() != null) {
             if (req.limit().signum() <= 0) return "limit must be greater than zero";
@@ -108,8 +111,9 @@ public class BudgetController {
             // PostgreSQL would round the extra digits without saying so.
             if (req.limit().stripTrailingZeros().scale() > 2) return "limit can have at most 2 decimal places";
         }
-        if (req.period() != null && !(req.period().equals("monthly") || req.period().equals("weekly"))) {
-            return "period must be 'monthly' or 'weekly'";
+        if (req.period() != null && !DbConstants.BudgetPeriod.ALL.contains(req.period())) {
+            return "period must be '" + DbConstants.BudgetPeriod.MONTHLY
+                + "' or '" + DbConstants.BudgetPeriod.WEEKLY + "'";
         }
         return null;
     }

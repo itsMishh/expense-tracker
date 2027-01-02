@@ -1,11 +1,13 @@
 // Custom category support — lets users type a category that isn't in the
 // built-in list. Anything new gets remembered in localStorage so it shows
 // up as a suggestion (via <datalist>) everywhere else too.
-import { read, write } from '../../data/db/local-storage.js';
+import { readScoped, writeScoped } from '../../data/db/scoped-storage.js';
 import { STORAGE_KEYS, EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '../../core/constants/constants.js';
 
+// Per-account: a category someone typed is their own data, and
+// should not show up as a suggestion for the next person on this browser.
 function getCustomCategories(): string[] {
-  return read<string[]>(STORAGE_KEYS.CUSTOM_CATEGORIES) ?? [];
+  return readScoped<string[]>(STORAGE_KEYS.CUSTOM_CATEGORIES) ?? [];
 }
 
 const ALL_KNOWN = new Set<string>([...EXPENSE_CATEGORIES, ...INCOME_CATEGORIES]);
@@ -19,7 +21,7 @@ export function rememberCategory(cat: string): void {
   if (custom.includes(trimmed)) return;
 
   custom.push(trimmed);
-  write(STORAGE_KEYS.CUSTOM_CATEGORIES, custom);
+  writeScoped(STORAGE_KEYS.CUSTOM_CATEGORIES, custom);
 }
 
 /** Full suggestion list for a datalist: built-in categories for the given type, plus any custom ones. */

@@ -122,13 +122,13 @@ export function initOldBudgets(account: Account): () => void {
   }
 
   function onRemove(old: Budget): void {
-    localBudgets.remove(old.id);
+    const putBack = localBudgets.remove(old.id);
     render();
     showToast(`${old.category} removed from this browser.`, {
       action: {
         label: 'Undo',
         onClick: () => {
-          if (!localBudgets.restore(old)) showToast(`Could not bring back ${old.category}.`, { variant: 'error' });
+          if (!putBack()) showToast(`Could not bring back ${old.category}.`, { variant: 'error' });
           render();
         },
       },

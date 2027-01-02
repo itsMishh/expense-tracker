@@ -205,7 +205,7 @@ export function reviewStatement(input: ReviewInput): Promise<string[]> {
             description: row.description.value.trim(),
             amount: row.data.amount,
             type: row.data.kind === 'refund' ? 'income' : 'expense',
-            category: (row.category.value.trim() || 'Other') as NewTransaction['category'],
+            category: row.category.value.trim() || 'Other',
             date: row.data.date,
           }));
           row.tr.remove();

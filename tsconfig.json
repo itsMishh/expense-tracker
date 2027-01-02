@@ -6,6 +6,9 @@
     "outDir": "./dist",
     "rootDir": "./src",
     "strict": true,
+    // Without this, a type error still writes JavaScript to dist/ — and the Docker
+    // image bakes in whatever is there. A failed build must not produce output.
+    "noEmitOnError": true,
     "noImplicitReturns": true,
     "noFallthroughCasesInSwitch": true,
     "esModuleInterop": true,

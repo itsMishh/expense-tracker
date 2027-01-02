@@ -101,7 +101,6 @@ GitHub Actions runs both on every pull request, along with a type check and buil
 - **Statement import covers credit cards only.** It looks for lines with a date, a description and an amount rather than knowing each bank's layout, so an unusual one may not be read. Scanned statements and bank account statements aren't supported.
 - **Ticking a bill doesn't add an expense.** A bill paid by card also arrives with the statement import, so it would count twice. Matching the two isn't built yet.
 - **Budgets made before they moved to the database** stay in the browser they were made in until you add them to your account. The Budget page lists them and asks, because on a shared browser they could be someone else's.
-- **A weekly envelope is compared with the whole month's spending**, so it fills up too early.
 - **Login tokens are kept in `localStorage`** and last 24 hours. I'd move to short-lived tokens with refresh cookies before hosting this for other people.
 - **The front end has no unit tests**, so date and currency logic is only tested through the browser ([#1](https://github.com/itsMishh/pennySO/issues/1)).
 

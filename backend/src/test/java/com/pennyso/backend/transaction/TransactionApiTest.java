@@ -217,6 +217,35 @@ class TransactionApiTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void rejectsTextLongerThanItsColumnInsteadOfFailingAtTheDatabase() {
+        String token = newUserToken();
+        String id = (String) createValid(token).getBody().get("id");
+
+        for (Map.Entry<String, Integer> limit : Map.of("description", 255, "category", 50).entrySet()) {
+            Map<String, Object> payload = validPayload();
+            payload.put(limit.getKey(), "x".repeat(limit.getValue()));
+            assertThat(create(token, payload).getStatusCode()).isEqualTo(HttpStatus.CREATED);
+
+            payload.put(limit.getKey(), "x".repeat(limit.getValue() + 1));
+            assertThat(create(token, payload).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+            assertThat(rest.exchange("/api/transactions/" + id, PUT,
+                authed(token, Map.of(limit.getKey(), payload.get(limit.getKey()))), Map.class).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    @Test
+    void rejectsAnUpdateToABlankDescriptionOrUnknownType() {
+        String token = newUserToken();
+        String id = (String) createValid(token).getBody().get("id");
+
+        for (Map<String, Object> bad : List.<Map<String, Object>>of(Map.of("description", "  "), Map.of("type", "refund"))) {
+            assertThat(rest.exchange("/api/transactions/" + id, PUT, authed(token, bad), Map.class).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    @Test
     void rejectsACreateWithNoDate() {
         String token = newUserToken();
         Map<String, Object> payload = validPayload();

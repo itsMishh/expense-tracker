@@ -1,6 +1,7 @@
 // Budget data shapes.
+import type { BudgetPeriod } from '../constants/db.constants.js';
 
-export type BudgetPeriod = 'monthly' | 'weekly';
+export type { BudgetPeriod };
 
 export interface Budget {
   id:        string;
@@ -11,12 +12,3 @@ export interface Budget {
 }
 
 export type NewBudget = Omit<Budget, 'id' | 'createdAt'>;
-
-/** Computed at runtime — not stored, derived from Budget + Transactions. */
-export interface BudgetStatus {
-  budget:      Budget;
-  spent:       number;
-  remaining:   number;
-  percentUsed: number;                   // 0–100
-  status:      'ok' | 'warning' | 'over';
-}

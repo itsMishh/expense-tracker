@@ -1,6 +1,6 @@
 export const STORAGE_KEYS = {
   TRANSACTIONS:      'ec_transactions',
-  // Only read to move old budgets into an account. See data/repositories/local-budgets.ts.
+  // Only for moving old budgets into an account. See data/repositories/local-budgets.ts.
   BUDGETS:           'ec_budgets',
   CURRENCY:          'ec_currency',
   AUTH_SESSION:      'ec_auth_session',
@@ -18,6 +18,8 @@ export const INCOME_CATEGORIES = [
   'Other',
 ] as const;
 
+// Suggestion lists for the category picker, not a closed set — users can type
+// their own (see category.utils.ts). Transaction.category is plain text.
 export const CATEGORIES = [
   'Food', 'Transport', 'Housing', 'Health',
   'Entertainment', 'Education', 'Clothing',
@@ -25,8 +27,6 @@ export const CATEGORIES = [
   'Salary', 'Freelance', 'Investments', 'Gifts',
   'Other',
 ] as const;
-
-export type Category = typeof CATEGORIES[number];
 
 /** Suggestions only: any other type can be typed in. */
 export const ACCOUNT_TYPES = {

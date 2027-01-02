@@ -1,9 +1,10 @@
 import * as budgetRepo from '../../data/repositories/budget.repo.js';
+import * as localBudgets from '../../data/repositories/local-budgets.js';
 import * as txRepo     from '../../data/repositories/transaction.repo.js';
 import * as filter     from '../../data/filters/transaction.filter.js';
 import * as currency   from '../../shared/utils/currency.utils.js';
 import { read, write } from '../../data/db/local-storage.js';
-import { STORAGE_KEYS, CURRENCIES, DEFAULT_CURRENCY } from '../../core/constants/constants.js';
+import { STORAGE_KEYS, CURRENCIES, DEFAULT_CURRENCY, BUDGET_THRESHOLDS } from '../../core/constants/constants.js';
 import type { Budget, Transaction } from '../../core/types/index.js';
 import { initContactForm } from '../../shared/utils/contact.utils.js';
 import { showToast } from '../../shared/utils/toast.utils.js';
@@ -28,6 +29,7 @@ const runInit = () => {
   const el = {
     total:          q('budget-total'),
     spent:          q('budget-spent'),
+    spentSub:       q('budget-spent-sub'),
     remaining:      q('budget-remaining'),
     period:         q('current-period'),
     budgetBody:     q('budget-body'),
@@ -79,7 +81,8 @@ const runInit = () => {
   // Both null until their first load succeeds, so a failed load never looks like
   // "no envelopes" or "nothing spent".
   let budgets: Budget[] | null = null;
-  let monthExpenses: Transaction[] | null = null;
+  // Every expense, not just this month's, because each envelope has its own period.
+  let expenses: Transaction[] | null = null;
   let spendingFailed = false;
   let loadSeq = 0;
   /** Rows being edited, by budget id. Kept across redraws, so another change can't discard them. */
@@ -87,8 +90,11 @@ const runInit = () => {
 
   const renderOldBudgets = initOldBudgets({ budgets: () => budgets, reload: loadBudgets });
 
-  const spentOn = (b: Budget, expenses: Transaction[]): number =>
-    filter.sum(filter.byCategory(expenses, b.category));
+  /** What was spent on an envelope in its own period: this week or this month. */
+  function spentOn(b: Budget, expenses: Transaction[]): number {
+    const inPeriod = b.period === 'weekly' ? filter.thisWeek(expenses) : filter.thisMonth(expenses);
+    return filter.sum(filter.byCategory(inPeriod, b.category));
+  }
 
   function render(): void {
     renderOldBudgets();
@@ -121,7 +127,7 @@ const runInit = () => {
 
   async function loadSpending(): Promise<void> {
     try {
-      monthExpenses = filter.byType(filter.thisMonth(await txRepo.getAll()), 'expense');
+      expenses = filter.byType(await txRepo.getAll(), 'expense');
     } catch (err) {
       console.error('[budget] failed to load transactions', err);
       spendingFailed = true;
@@ -134,15 +140,18 @@ const runInit = () => {
     const totalBudget = budgets.reduce((total, b) => total + b.limit, 0);
     el.total.textContent = currency.format(totalBudget);
 
-    if (!monthExpenses) {
+    if (!expenses) {
       if (spendingFailed) el.statusMsg.textContent = 'Your spending could not be loaded';
       return;
     }
 
+    el.spentSub.textContent = budgets.some(b => b.period === 'weekly')
+      ? 'This month, or this week for weekly envelopes'
+      : 'This month';
     let totalSpent = 0;
     let maxPercent = 0; // the fullest envelope decides the message
     for (const b of budgets) {
-      const spent = spentOn(b, monthExpenses);
+      const spent = spentOn(b, expenses);
       totalSpent += spent;
       maxPercent = Math.max(maxPercent, (spent / b.limit) * 100);
     }
@@ -152,10 +161,10 @@ const runInit = () => {
     el.remaining.textContent = currency.format(remaining);
     el.remaining.classList.toggle('value--negative', remaining < 0);
 
-    if (maxPercent >= 100) {
+    if (maxPercent >= BUDGET_THRESHOLDS.DANGER) {
       el.statusMsg.textContent = "Whoops. Your wallet is crying a little bit, but we’ll figure it out together.";
       el.statusMsg.style.color = "var(--color-expense)";
-    } else if (maxPercent >= 75) {
+    } else if (maxPercent >= BUDGET_THRESHOLDS.WARNING) {
       el.statusMsg.textContent = "Careful, your wallet is crying a little bit, but we’ll figure it out together.";
       el.statusMsg.style.color = "var(--color-savings)";
     } else {
@@ -189,16 +198,19 @@ const runInit = () => {
 
   /** Spent, remaining and the bar, or dashes while the spending isn't known. */
   function spendingCells(b: Budget): HTMLTableCellElement[] {
-    if (!monthExpenses) {
+    if (!expenses) {
       return [
         cell('col-spent', 'Spent', '—'),
         cell('col-remaining', 'Remaining', '—'),
         cell('col-pulse', 'Spending pulse', '—'),
       ];
     }
-    const spent = spentOn(b, monthExpenses);
+    const spent = spentOn(b, expenses);
     const remaining = b.limit - spent;
-    const percent = Math.min(100, Math.round((spent / b.limit) * 100));
+    const used = (spent / b.limit) * 100;
+    const percent = Math.min(100, Math.round(used)); // the bar can't be wider than its track
+    // Decided on the exact figure, so 99.6% isn't rounded up to "over".
+    const level = used >= BUDGET_THRESHOLDS.DANGER ? 'over' : used >= BUDGET_THRESHOLDS.WARNING ? 'warning' : 'ok';
 
     const bar = document.createElement('div');
     bar.className = 'pulse-bar';
@@ -208,7 +220,7 @@ const runInit = () => {
     bar.setAttribute('aria-valuemax', '100');
     bar.setAttribute('aria-label', `${b.category} envelope uses ${percent}%`);
     const fill = document.createElement('div');
-    fill.className = `pulse-bar__fill pulse-bar__fill--${percent >= 100 ? 'over' : percent >= 75 ? 'warning' : 'ok'}`;
+    fill.className = `pulse-bar__fill pulse-bar__fill--${level}`;
     fill.style.width = `${percent}%`;
     bar.appendChild(fill);
 
@@ -294,6 +306,7 @@ const runInit = () => {
   }
 
   function renderBreakdown(): void {
+    const monthExpenses = expenses && filter.thisMonth(expenses);
     const totalMonthSpend = monthExpenses ? filter.sum(monthExpenses) : 0;
     el.breakdownTable.classList.toggle('d-none', totalMonthSpend === 0);
     el.breakdownFailed.classList.toggle('empty-state--hidden', !spendingFailed);
@@ -383,7 +396,7 @@ const runInit = () => {
     try {
       const [latest, transactions] = await Promise.all([budgetRepo.getAll(), txRepo.getAll()]);
       all = latest;
-      expenses = filter.byType(filter.thisMonth(transactions), 'expense');
+      expenses = filter.byType(transactions, 'expense');
     } catch (err) {
       console.error('[budget] failed to export', err);
       showToast('Could not export. Check your connection and try again.', { variant: 'error' });
@@ -418,9 +431,13 @@ const runInit = () => {
       activeCurrency = read<string>(STORAGE_KEYS.CURRENCY) ?? DEFAULT_CURRENCY;
       applyCurrency(activeCurrency);
       render(); // formatting-only change — re-render cached data, no refetch
-    } else if (e.key === STORAGE_KEYS.BUDGETS) {
+    } else if (localBudgets.isLocalBudgetsKey(e.key)) {
       renderOldBudgets();
     }
+  });
+
+  budgetRepo.onChangeInAnotherTab(() => {
+    loadBudgets().catch((err) => console.error('[budget] failed to load a change from another tab', err));
   });
 
   // Dropdown view switcher navigation redirection

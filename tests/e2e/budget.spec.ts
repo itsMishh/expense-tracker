@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { inflateRawSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
-import { addTransaction, PASSWORD, signUp, uniqueEmail } from './helpers';
+import { addTransaction, PASSWORD, signUp } from './helpers';
 
 const row = (page: Page, category: string) => page.locator('#budget-body tr').filter({ hasText: category });
 const oldRow = (page: Page, category: string) =>
@@ -15,7 +15,15 @@ async function add(page: Page, category: string, limit: string, period = 'monthl
   await expect(row(page, category)).toHaveCount(1);
 }
 
-/** Puts budgets where the app kept them before they moved to the database. */
+async function logIn(page: Page, email: string): Promise<void> {
+  await page.goto('/login.html');
+  await page.fill('#input-email', email);
+  await page.fill('#input-password', PASSWORD);
+  await page.click('#btn-login');
+  await expect(page).toHaveURL(/index\.html$/);
+}
+
+/** Puts budgets where the app kept them before it had a key per account. */
 async function seedOldBudgets(page: Page, ...budgets: [category: string, limit: number, period: string][]): Promise<void> {
   await page.evaluate((list) => localStorage.setItem('ec_budgets', JSON.stringify(
     list.map(([category, limit, period], i) => ({ id: `bgt_${i}`, category, limit, period, createdAt: '2026-01-01T00:00:00Z' })),
@@ -36,14 +44,13 @@ function unzip(zip: Buffer, name: string): string {
 }
 
 test.describe('budget envelopes', () => {
+  let email: string;
+
   test.beforeEach(async ({ page }) => {
-    await signUp(page);
+    email = await signUp(page);
   });
 
   test('envelopes follow the account to another browser', async ({ page, browser }) => {
-    const email = uniqueEmail();
-    await page.click('#btn-logout');
-    await signUp(page, email);
     await page.goto('/budget.html');
     await expect(page.locator('#empty-state')).toBeVisible();
     await add(page, 'Food', '500.50');
@@ -52,11 +59,7 @@ test.describe('budget envelopes', () => {
     expect(await savedOldBudgets(page)).toBeNull();
 
     const other = await (await browser.newContext()).newPage();
-    await other.goto('/login.html');
-    await other.fill('#input-email', email);
-    await other.fill('#input-password', PASSWORD);
-    await other.click('#btn-login');
-    await expect(other).toHaveURL(/index\.html$/);
+    await logIn(other, email);
     await other.goto('/budget.html');
     await expect(row(other, 'Food')).toContainText('$500.50');
     await expect(row(other, 'Transport')).toContainText('Weekly');
@@ -77,6 +80,32 @@ test.describe('budget envelopes', () => {
     await expect(row(page, 'Entertainment')).toContainText('-$20.00');
     await expect(page.locator('#budget-spent')).toHaveText('$269.00');
     await expect(page.locator('#budget-remaining')).toHaveText('$31.00');
+  });
+
+  test('a weekly envelope counts this week, a monthly one the whole month', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2031-06-25T12:00:00')); // a Wednesday
+    await page.reload();
+    for (const [category, amount, date] of [
+      ['Food', '100', '2031-06-04'], ['Food', '20', '2031-06-24'],
+      ['Transport', '100', '2031-06-04'], ['Transport', '20', '2031-06-24'],
+    ]) {
+      await page.fill('#input-desc', `${category} ${date}`);
+      await page.fill('#input-amount', amount);
+      await page.selectOption('#input-type', 'expense');
+      await page.fill('#input-category', category);
+      await page.fill('#input-date', date);
+      await page.click('#btn-add');
+      await expect(page.locator('#transaction-body')).toContainText(`${category} ${date}`);
+    }
+
+    await page.goto('/budget.html');
+    await add(page, 'Transport', '200');
+    await expect(page.locator('#budget-spent-sub')).toHaveText('This month');
+    await add(page, 'Food', '50', 'weekly');
+    await expect(row(page, 'Food').locator('.col-spent')).toHaveText('$20.00');
+    await expect(row(page, 'Transport').locator('.col-spent')).toHaveText('$120.00');
+    await expect(page.locator('#budget-spent')).toHaveText('$140.00');
+    await expect(page.locator('#budget-spent-sub')).toContainText('this week for weekly envelopes');
   });
 
   test('a limit can be edited, and another change does not discard the edit', async ({ page }) => {
@@ -125,12 +154,14 @@ test.describe('budget envelopes', () => {
     await expect(row(page, 'Food')).toContainText('Weekly');
   });
 
-  test('a second envelope for a category is refused, also when another tab added the first', async ({ page, context }) => {
+  test('a second envelope for a category is refused, also when another device added the first', async ({ page, browser }) => {
     await page.goto('/budget.html');
     await expect(page.locator('#empty-state')).toBeVisible();
-    const otherTab = await context.newPage();
-    await otherTab.goto('/budget.html');
-    await add(otherTab, 'Food', '500');
+    const other = await (await browser.newContext()).newPage();
+    await logIn(other, email);
+    await other.goto('/budget.html');
+    await add(other, 'Food', '500');
+    await other.context().close();
 
     await page.selectOption('#input-category', 'Food');
     await page.fill('#input-limit', '20');
@@ -212,14 +243,28 @@ test.describe('budget envelopes', () => {
     await expect(row(page, 'Food')).toContainText('$500.00');
   });
 
-  test('another person\'s envelopes are never shown', async ({ page }) => {
+  test('on a shared browser, envelopes stay with the person who made them', async ({ page }) => {
     await page.goto('/budget.html');
     await add(page, 'Food', '500');
     await page.click('#btn-logout');
-    await signUp(page, uniqueEmail());
+    await signUp(page);
     await page.goto('/budget.html');
-    await expect(page.locator('#empty-state')).toBeVisible();
+    await expect(page.locator('#envelope-count')).toHaveText('0 envelopes');
     await expect(page.locator('#old-budgets')).toBeHidden();
+
+    await page.click('#btn-logout');
+    await logIn(page, email);
+    await page.goto('/budget.html');
+    await expect(row(page, 'Food')).toHaveCount(1);
+  });
+
+  test('an envelope added in one tab shows up in another', async ({ page, context }) => {
+    await page.goto('/budget.html');
+    const other = await context.newPage();
+    await other.goto('/budget.html');
+    await expect(other.locator('#envelope-count')).toHaveText('0 envelopes');
+    await add(page, 'Food', '300');
+    await expect(row(other, 'Food')).toHaveCount(1);
   });
 });
 
@@ -251,10 +296,43 @@ test.describe('budgets saved only in this browser', () => {
     await expect(page.locator('#old-budgets-body tr')).toHaveCount(1);
 
     await page.click('#btn-logout');
-    await signUp(page, uniqueEmail());
+    await signUp(page);
     await page.goto('/budget.html');
     await expect(oldRow(page, 'Transport')).toContainText('Not in your account');
     await expect(oldRow(page, 'Food')).toHaveCount(0);
+  });
+
+  test('budgets under the account\'s own key are offered too, and a copied one only once', async ({ page }) => {
+    await page.evaluate(() => {
+      const { email } = JSON.parse(localStorage.getItem('ec_auth_session')!);
+      const budget = (id: string, category: string) => ({ id, category, limit: 80, period: 'monthly', createdAt: '2026-08-01T00:00:00Z' });
+      localStorage.setItem(`ec_budgets:${email}`, JSON.stringify([budget('copied', 'Health'), budget('own', 'Food')]));
+      localStorage.setItem('ec_budgets', JSON.stringify([budget('copied', 'Health')]));
+    });
+    await page.reload();
+    await expect(page.locator('#old-budgets-body tr')).toHaveCount(2);
+    await expect(page.locator('#envelope-count')).toHaveText('0 envelopes');
+
+    await page.getByRole('button', { name: 'Remove Health from this browser' }).click();
+    await expect(page.locator('#old-budgets-body tr')).toHaveCount(1);
+    expect(await savedOldBudgets(page)).toBeNull();
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.locator('#old-budgets-body tr')).toHaveCount(2);
+
+    await page.getByRole('button', { name: 'Add all to my account' }).click();
+    await expect(page.locator('#old-budgets')).toBeHidden();
+    await expect(page.locator('#budget-body tr')).toHaveCount(2);
+    expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('ec_budgets')))).toEqual([]);
+  });
+
+  test('looking at old budgets without answering leaves them for their owner', async ({ page }) => {
+    await seedOldBudgets(page, ['Health', 80, 'monthly']);
+    await expect(oldRow(page, 'Health')).toBeVisible();
+    await page.click('#btn-logout');
+    await signUp(page);
+    await page.goto('/budget.html');
+    await expect(oldRow(page, 'Health')).toContainText('Not in your account');
+    await expect(page.locator('#envelope-count')).toHaveText('0 envelopes');
   });
 
   test('a different limit already in the account is kept, and the old one stays listed', async ({ page }) => {
