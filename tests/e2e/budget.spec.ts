@@ -23,6 +23,9 @@ async function logIn(page: Page, email: string): Promise<void> {
   await expect(page).toHaveURL(/index\.html$/);
 }
 
+const addOld = (page: Page, category: string) =>
+  page.getByRole('button', { name: `Add ${category} to my account` }).click();
+
 /** Puts budgets where the app kept them before it had a key per account. */
 async function seedOldBudgets(page: Page, ...budgets: [category: string, limit: number, period: string][]): Promise<void> {
   await page.evaluate((list) => localStorage.setItem('ec_budgets', JSON.stringify(
@@ -280,9 +283,11 @@ test.describe('budgets saved only in this browser', () => {
     await expect(oldRow(page, 'Food')).toContainText('Not in your account');
     await expect(page.locator('#empty-state')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Add all to my account' }).click();
+    await addOld(page, 'Food');
+    await expect(page.locator('.app-toast')).toContainText('Food added to your account.');
+    await expect(page.locator('#old-budgets-body tr')).toHaveCount(1);
+    await addOld(page, 'Transport');
     await expect(page.locator('#old-budgets')).toBeHidden();
-    await expect(page.locator('.app-toast')).toContainText('2 budgets added to your account.');
     expect(await savedOldBudgets(page)).toBeNull();
     await page.reload();
     await expect(row(page, 'Food')).toContainText('$500.50');
@@ -291,7 +296,7 @@ test.describe('budgets saved only in this browser', () => {
 
   test('on a shared browser, each person can take only their own', async ({ page }) => {
     await seedOldBudgets(page, ['Food', 500, 'monthly'], ['Transport', 80, 'weekly']);
-    await page.getByRole('button', { name: 'Add Food to my account' }).click();
+    await addOld(page, 'Food');
     await expect(row(page, 'Food')).toHaveCount(1);
     await expect(page.locator('#old-budgets-body tr')).toHaveCount(1);
 
@@ -319,7 +324,9 @@ test.describe('budgets saved only in this browser', () => {
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(page.locator('#old-budgets-body tr')).toHaveCount(2);
 
-    await page.getByRole('button', { name: 'Add all to my account' }).click();
+    await addOld(page, 'Health');
+    await expect(page.locator('#old-budgets-body tr')).toHaveCount(1);
+    await addOld(page, 'Food');
     await expect(page.locator('#old-budgets')).toBeHidden();
     await expect(page.locator('#budget-body tr')).toHaveCount(2);
     expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('ec_budgets')))).toEqual([]);
@@ -340,7 +347,9 @@ test.describe('budgets saved only in this browser', () => {
     await seedOldBudgets(page, ['Food', 500, 'monthly'], ['Transport', 80, 'weekly']);
     await expect(oldRow(page, 'Food')).toContainText('Your account already has Food at $650.00 monthly');
 
-    await page.getByRole('button', { name: 'Add all to my account' }).click();
+    await expect(page.getByRole('button', { name: 'Add Food to my account' })).toHaveCount(0);
+
+    await addOld(page, 'Transport');
     await expect(row(page, 'Transport')).toHaveCount(1);
     await expect(row(page, 'Food')).toContainText('$650.00');
     await expect(page.locator('#old-budgets-body tr')).toHaveCount(1);
@@ -352,26 +361,27 @@ test.describe('budgets saved only in this browser', () => {
   });
 
   test('a failed move loses nothing, and trying again adds nothing twice', async ({ page }) => {
-    await seedOldBudgets(page, ['Food', 500, 'monthly'], ['Transport', 80, 'weekly'], ['Health', 60, 'monthly']);
-    await expect(oldRow(page, 'Health')).toBeVisible();
+    await seedOldBudgets(page, ['Food', 500, 'monthly'], ['Transport', 80, 'weekly']);
+    await expect(oldRow(page, 'Transport')).toBeVisible();
 
     // Food never arrives. Transport is saved, but the connection drops before the reply.
     await page.route('**/api/budgets', async route => {
       const body = route.request().postData() ?? '';
       if (body.includes('Transport')) await route.fetch();
-      if (body.includes('Food') || body.includes('Transport')) await route.abort();
+      if (body) await route.abort();
       else await route.fallback();
     });
-    await page.getByRole('button', { name: 'Add all to my account' }).click();
-    await expect(page.locator('#old-budgets-error')).toContainText('could not be saved and are still listed here');
-    await expect(page.locator('#old-budgets-body tr')).toHaveCount(1);
+    await addOld(page, 'Food');
+    await expect(page.locator('#old-budgets-error')).toContainText('Could not save Food');
     await expect(oldRow(page, 'Food')).toContainText('Not in your account');
-    await expect(page.locator('#budget-body tr')).toHaveCount(2);
+    await addOld(page, 'Transport');
+    await expect(row(page, 'Transport')).toHaveCount(1);
+    await expect(oldRow(page, 'Transport')).toHaveCount(0);
 
     await page.unrouteAll();
-    await page.getByRole('button', { name: 'Add all to my account' }).click();
+    await addOld(page, 'Food');
     await expect(page.locator('#old-budgets')).toBeHidden();
-    await expect(page.locator('#budget-body tr')).toHaveCount(3);
+    await expect(page.locator('#budget-body tr')).toHaveCount(2);
   });
 
   test('with no connection everything stays in the browser', async ({ page }) => {
@@ -379,7 +389,7 @@ test.describe('budgets saved only in this browser', () => {
     const before = await savedOldBudgets(page);
     await expect(oldRow(page, 'Food')).toBeVisible();
     await page.route('**/api/budgets', route => route.abort());
-    await page.getByRole('button', { name: 'Add all to my account' }).click();
+    await addOld(page, 'Food');
     await expect(page.locator('#old-budgets-error')).toContainText('Could not reach your account');
     expect(await savedOldBudgets(page)).toBe(before);
     await expect(oldRow(page, 'Food')).toBeVisible();

@@ -1,5 +1,6 @@
-// The "Saved only in this browser" list on the budget page. Nothing moves until the user
-// asks, because the list may hold someone else's budgets (see local-budgets.ts).
+// The "Saved only in this browser" list on the budget page. The list may hold someone
+// else's budgets (see local-budgets.ts), so each one is added by its own button, and there's
+// deliberately no "add all".
 import * as budgetRepo from '../../data/repositories/budget.repo.js';
 import * as localBudgets from '../../data/repositories/local-budgets.js';
 import * as currency from '../../shared/utils/currency.utils.js';
@@ -21,7 +22,6 @@ export function initOldBudgets(account: Account): () => void {
   const section = document.getElementById('old-budgets')!;
   const body = document.getElementById('old-budgets-body')!;
   const errorMsg = document.getElementById('old-budgets-error')!;
-  const addAllBtn = document.getElementById('old-budgets-add') as HTMLButtonElement;
   let busy = false;
 
   const inAccount = (old: Budget): Budget | undefined =>
@@ -39,8 +39,6 @@ export function initOldBudgets(account: Account): () => void {
   function render(): void {
     const old = localBudgets.getAll();
     section.hidden = old.length === 0;
-    addAllBtn.hidden = old.every(inAccount);
-    addAllBtn.disabled = busy;
     body.replaceChildren(...old.map(buildRow));
   }
 
@@ -58,7 +56,7 @@ export function initOldBudgets(account: Account): () => void {
       addBtn.textContent = 'Add';
       addBtn.disabled = busy;
       addBtn.setAttribute('aria-label', `Add ${old.category} to my account`);
-      addBtn.addEventListener('click', () => void move([old]));
+      addBtn.addEventListener('click', () => void move(old));
       actions.push(addBtn);
     }
     const removeBtn = iconButton('btn--delete', `Remove ${old.category} from this browser`, ICONS.delete, () => onRemove(old));
@@ -78,10 +76,10 @@ export function initOldBudgets(account: Account): () => void {
   }
 
   /**
-   * Copies budgets to the account, then clears the ones its own list shows were saved. So a
-   * reply that got lost can't drop a budget, and trying again can't add it twice.
+   * Copies a budget to the account, then clears it here once the account's own list shows it
+   * was saved. So a reply that got lost can't drop it, and trying again can't add it twice.
    */
-  async function move(picked: Budget[]): Promise<void> {
+  async function move(old: Budget): Promise<void> {
     if (busy) return;
     busy = true;
     showError('');
@@ -89,36 +87,32 @@ export function initOldBudgets(account: Account): () => void {
     let failure: unknown = null;
     try {
       await account.reload();
-      for (const old of picked.filter(b => !inAccount(b))) {
+      if (!inAccount(old)) {
         try {
           await budgetRepo.add({ category: old.category, period: old.period, limit: roundToCents(old.limit) });
         } catch (err) {
           console.error('[budget] failed to add an old budget', err);
           failure = err;
         }
+        await account.reload();
       }
-      await account.reload();
     } catch (err) {
       console.error('[budget] failed to check the account', err);
       busy = false;
       render();
-      showError('Could not reach your account, so these are still only confirmed in this browser. Check your connection and try again. Nothing will be added twice.');
+      showError(`Could not reach your account, so ${old.category} is still only confirmed in this browser. Check your connection and try again. It won't be added twice.`);
       return;
     }
 
-    const moved = picked.filter(old => {
-      const saved = inAccount(old);
-      return saved !== undefined && isSame(old, saved);
-    });
-    for (const old of moved) localBudgets.remove(old.id);
+    const saved = inAccount(old);
+    if (saved && isSame(old, saved)) {
+      localBudgets.remove(old.id);
+      showToast(`${old.category} added to your account.`, { variant: 'success' });
+    } else if (!saved) {
+      showError(`Could not save ${old.category}, so it's still listed here: ${reason(failure)}.`);
+    }
     busy = false;
     render();
-    if (moved.length) {
-      showToast(`${moved.length} budget${moved.length === 1 ? '' : 's'} added to your account.`, { variant: 'success' });
-    }
-    if (failure && picked.some(old => !inAccount(old))) {
-      showError(`Some could not be saved and are still listed here: ${reason(failure)}.`);
-    }
   }
 
   function onRemove(old: Budget): void {
@@ -135,6 +129,5 @@ export function initOldBudgets(account: Account): () => void {
     });
   }
 
-  addAllBtn.addEventListener('click', () => void move(localBudgets.getAll()));
   return render;
 }
