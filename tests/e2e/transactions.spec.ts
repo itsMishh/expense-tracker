@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addTransaction, signUp } from './helpers';
+import { addTransaction, signUp, today } from './helpers';
 
 test.describe('transactions', () => {
   test.beforeEach(async ({ page }) => {
@@ -69,5 +69,71 @@ test.describe('transactions', () => {
 
     await expect(page.locator('#transaction-body')).not.toContainText('Private purchase');
     await expect(page.locator('#transaction-count')).toHaveText('0 this month');
+  });
+
+  for (const path of ['index.html', 'expenses.html']) {
+    test(`pressing Enter twice on ${path} adds the transaction once`, async ({ page }) => {
+      await page.goto(`/${path}`);
+      await page.fill('#input-desc', 'Coffee');
+      await page.fill('#input-amount', '4.50');
+      await page.fill('#input-date', today());
+
+      // Both presses in one task, so the second always lands while the first is saving.
+      await page.locator('#input-amount').evaluate((el) => {
+        for (let i = 0; i < 2; i++) {
+          el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        }
+      });
+
+      const rows = page.locator('#transaction-body tr').filter({ hasText: 'Coffee' });
+      await expect(rows).toHaveCount(1);
+      await page.reload();
+      await expect(rows).toHaveCount(1);
+
+      // The button has to work again afterwards.
+      await page.fill('#input-desc', 'Bagel');
+      await page.fill('#input-amount', '3.00');
+      await page.fill('#input-date', today());
+      await page.click('#btn-add');
+      await expect(page.locator('#transaction-body')).toContainText('Bagel');
+    });
+  }
+
+  test('imported text amounts keep their value in either number style', async ({ page }) => {
+    const amounts: [text: string, shown: string | null][] = [
+      ['12,50', '12.50'],
+      ['1,250', '1,250.00'],
+      ['1,234.56', '1,234.56'],
+      ['1.234,57', '1,234.57'],
+      ['1 234,58 $', '1,234.58'],
+      ['$99.95', '99.95'],
+      ['12,34,5', null], // no sensible reading, so the row is skipped
+    ];
+    // goto waits for the page's script, which has to be listening before the file is picked.
+    await page.goto('/index.html');
+    // The page already has SheetJS loaded, so it can build the workbook too.
+    const workbook = await page.evaluate(({ rows }) => {
+      const { XLSX } = window as any;
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'Sheet1');
+      return XLSX.write(wb, { type: 'base64', bookType: 'xlsx' }) as string;
+    }, {
+      rows: [
+        ['Description', 'Amount', 'Type', 'Category', 'Date'],
+        ...amounts.map(([text], i) => [`Row ${i}`, text, 'Expense', 'Food', today()]),
+      ],
+    });
+    await page.setInputFiles('#input-import', {
+      name: 'amounts.xlsx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer: Buffer.from(workbook, 'base64'),
+    });
+
+    await expect(page.getByText('Imported 6, skipped 1 row(s)')).toBeVisible();
+    for (const [i, [, shown]] of amounts.entries()) {
+      const row = page.locator('#transaction-body tr').filter({ hasText: `Row ${i}` });
+      if (shown === null) await expect(row).toHaveCount(0);
+      else await expect(row.locator('.col-amount')).toHaveText(new RegExp(`(^|[^\\d,.])${shown.replace('.', '\\.')}$`));
+    }
   });
 });

@@ -4,8 +4,10 @@ import com.pennyso.backend.support.AbstractIntegrationTest;
 import com.pennyso.backend.support.PostgresTestSupport;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
 import java.sql.Connection;
@@ -55,19 +57,10 @@ class TransactionApiTest extends AbstractIntegrationTest {
     // ---------------------------------------------------------------- authentication
 
     /**
-     * What an unauthenticated request actually gets today: 403, from Spring Security's
-     * default Http403ForbiddenEntryPoint (SecurityConfig configures no entry point of
-     * its own).
-     *
-     * Note the mismatch this pins down: the frontend's api-client.ts only treats 401 as
-     * "your token died" — that is the branch that clears the stored session and bounces
-     * the user to login.html. Because the server answers 403, an expired token instead
-     * surfaces as a generic "Request failed (403)" on the page with the dead session
-     * still in localStorage. Making the entry point return 401 would fix that; until
-     * someone decides to, these tests document the real contract rather than the
-     * intended one.
+     * The front end's api-client.ts treats 401 as "your token died": it clears the stored
+     * session and sends the user to login.html. Any other status strands them on the page.
      */
-    private static final HttpStatus UNAUTHENTICATED = HttpStatus.FORBIDDEN;
+    private static final HttpStatus UNAUTHENTICATED = HttpStatus.UNAUTHORIZED;
 
     @Test
     void rejectsARequestWithNoToken() {
@@ -87,6 +80,19 @@ class TransactionApiTest extends AbstractIntegrationTest {
         ResponseEntity<String> response = rest.exchange("/api/transactions", GET, authed(forged), String.class);
 
         assertThat(response.getStatusCode()).isEqualTo(UNAUTHENTICATED);
+    }
+
+    @Test
+    void aBadRequestFromASignedInUserIsNotReportedAsSignedOut() {
+        // Unreadable JSON is answered through the /error forward, where the token isn't read again.
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(newUserToken());
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        ResponseEntity<String> response =
+            rest.exchange("/api/transactions", POST, new HttpEntity<>("{not json", headers), String.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     }
 
     @Test
