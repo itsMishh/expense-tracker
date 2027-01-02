@@ -1,6 +1,6 @@
 # pennySO
 
-[![CI](https://github.com/itsMishh/expense-tracker/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/itsMishh/expense-tracker/actions/workflows/ci.yml)
+[![CI](https://github.com/itsMishh/pennySO/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/itsMishh/pennySO/actions/workflows/ci.yml)
 
 A budgeting app that works like envelopes. Give each category a limit, log what you spend, and see which envelopes are running low before they're empty.
 
@@ -39,8 +39,8 @@ The back end is a Java 21 and Spring Boot REST API on PostgreSQL. The front end 
 You need Docker and a Bash shell (Git Bash or WSL on Windows).
 
 ```sh
-git clone https://github.com/itsMishh/expense-tracker.git
-cd expense-tracker
+git clone https://github.com/itsMishh/pennySO.git
+cd pennySO
 bash scripts/e2e-stack.sh
 ```
 
@@ -100,7 +100,7 @@ GitHub Actions runs both on every pull request, along with a type check and buil
 - **Statement import covers credit cards only.** It looks for lines with a date, a description and an amount rather than knowing each bank's layout, so an unusual one may not be read. Scanned statements and bank account statements aren't supported.
 - **Budgets are saved in the browser**, not the database, so they don't follow you to another device.
 - **Login tokens are kept in `localStorage`** and last 24 hours. I'd move to short-lived tokens with refresh cookies before hosting this for other people.
-- **The front end has no unit tests**, so date and currency logic is only tested through the browser ([#1](https://github.com/itsMishh/expense-tracker/issues/1)).
+- **The front end has no unit tests**, so date and currency logic is only tested through the browser ([#1](https://github.com/itsMishh/pennySO/issues/1)).
 
 ## Planned
 
