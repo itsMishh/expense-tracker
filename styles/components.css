@@ -72,6 +72,13 @@
 .card--income  .card__value { color: var(--color-income); }
 .card--expense .card__value { color: var(--color-expense); }
 
+.card__weekly {
+  margin-top: var(--space-xs);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.card__weekly.value--negative,
 .card__value.value--negative { color: var(--color-expense); }
 
 /* ── Buttons ───────────────────────────────────────────── */
@@ -820,6 +827,12 @@ textarea.entry-input {
 }
 
 .budget-table .value--negative { color: var(--color-expense); }
+.budget__dates {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
 .budget__note {
   margin: calc(-1 * var(--space-md)) 0 var(--space-xl);
   max-width: 70ch;
@@ -832,5 +845,6 @@ textarea.entry-input {
   .budget-table .tx-row .pulse-bar,
   .budget-table .tx-row .entry-input,
   .budget-table .tx-row .entry-select { width: 55%; }
+  .budget-table .tx-row .col-period { text-align: right; }
   .tx-row .budget__status { gap: var(--space-md); text-align: right; }
 }

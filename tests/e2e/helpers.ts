@@ -17,6 +17,7 @@ export async function signUp(page: Page, email = uniqueEmail()): Promise<string>
   await page.fill('#input-password', PASSWORD);
   await page.click('#btn-signup');
   await expect(page).toHaveURL(/index\.html$/);
+  await page.waitForLoadState(); // the URL changes before the page's scripts have wired its buttons
   return email;
 }
 
@@ -29,13 +30,13 @@ export function today(): string {
 
 export async function addTransaction(
   page: Page,
-  tx: { description: string; amount: string; type: 'income' | 'expense'; category?: string },
+  tx: { description: string; amount: string; type: 'income' | 'expense'; category?: string; date?: string },
 ): Promise<void> {
   await page.fill('#input-desc', tx.description);
   await page.fill('#input-amount', tx.amount);
   await page.selectOption('#input-type', tx.type);
   if (tx.category) await page.fill('#input-category', tx.category);
-  await page.fill('#input-date', today());
+  await page.fill('#input-date', tx.date ?? today());
   await page.click('#btn-add');
   await expect(page.locator('#transaction-body')).toContainText(tx.description);
 }

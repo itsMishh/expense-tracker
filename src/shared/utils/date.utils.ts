@@ -35,16 +35,23 @@ export function formatDateShort(isoDate: string): string {
   return date.toLocaleDateString('en-CA', { month: 'short', day: 'numeric' });
 }
 
-export function getWeekStart(): string {
+/** First and last day, both included, as yyyy-mm-dd. */
+export interface DateRange { from: string; to: string }
+
+/** This week, Monday to Sunday, even when that runs into another month. */
+export function weekRange(): DateRange {
   const now = new Date();
-  const day = now.getDay();
-  const diff = day === 0 ? -6 : 1 - day;
   const mon = new Date(now);
-  mon.setDate(now.getDate() + diff);
-  return toLocalISO(mon);
+  mon.setDate(now.getDate() - (now.getDay() + 6) % 7);
+  const sun = new Date(mon);
+  sun.setDate(mon.getDate() + 6);
+  return { from: toLocalISO(mon), to: toLocalISO(sun) };
 }
 
-export function getMonthStart(): string {
+export function monthRange(): DateRange {
   const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+  return {
+    from: toLocalISO(new Date(now.getFullYear(), now.getMonth(), 1)),
+    to:   toLocalISO(new Date(now.getFullYear(), now.getMonth() + 1, 0)),
+  };
 }

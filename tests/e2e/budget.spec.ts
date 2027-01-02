@@ -55,7 +55,8 @@ test.describe('budget envelopes', () => {
     await expect(page.locator('#empty-state')).toBeVisible();
     await add(page, 'Food', '500.50');
     await add(page, 'Transport', '80', 'weekly');
-    await expect(page.locator('#budget-total')).toHaveText('$580.50');
+    await expect(page.locator('#budget-total')).toHaveText('$500.50');
+    await expect(page.locator('#budget-total-weekly')).toHaveText('$80.00 this week');
     expect(await savedOldBudgets(page)).toBeNull();
 
     const other = await (await browser.newContext()).newPage();
@@ -82,30 +83,78 @@ test.describe('budget envelopes', () => {
     await expect(page.locator('#budget-remaining')).toHaveText('$31.00');
   });
 
-  test('a weekly envelope counts this week, a monthly one the whole month', async ({ page }) => {
-    await page.clock.setFixedTime(new Date('2031-06-25T12:00:00')); // a Wednesday
-    await page.reload();
-    for (const [category, amount, date] of [
-      ['Food', '100', '2031-06-04'], ['Food', '20', '2031-06-24'],
-      ['Transport', '100', '2031-06-04'], ['Transport', '20', '2031-06-24'],
-    ]) {
-      await page.fill('#input-desc', `${category} ${date}`);
-      await page.fill('#input-amount', amount);
-      await page.selectOption('#input-type', 'expense');
-      await page.fill('#input-category', category);
-      await page.fill('#input-date', date);
-      await page.click('#btn-add');
-      await expect(page.locator('#transaction-body')).toContainText(`${category} ${date}`);
-    }
+  test.describe('in a week that spans two months', () => {
+    test.beforeEach(async ({ page }) => {
+      await page.clock.setFixedTime(new Date('2031-07-02T12:00:00')); // Wednesday; the week began on Monday June 30
+      await page.reload();
+      await page.click('#filter-all'); // the dashboard opens on the current month only
+      for (const [category, amount, date] of [
+        ['Food', '100', '2031-06-29'], ['Food', '20', '2031-06-30'], ['Food', '5', '2031-07-06'], ['Food', '50', '2031-07-07'],
+        ['Transport', '40', '2031-06-30'], ['Transport', '10', '2031-07-01'], ['Transport', '30', '2031-07-31'],
+      ]) {
+        await addTransaction(page, { description: `${category} ${date}`, amount, type: 'expense', category, date });
+      }
+      await page.goto('/budget.html');
+    });
 
-    await page.goto('/budget.html');
-    await add(page, 'Transport', '200');
-    await expect(page.locator('#budget-spent-sub')).toHaveText('This month');
-    await add(page, 'Food', '50', 'weekly');
-    await expect(row(page, 'Food').locator('.col-spent')).toHaveText('$20.00');
-    await expect(row(page, 'Transport').locator('.col-spent')).toHaveText('$120.00');
-    await expect(page.locator('#budget-spent')).toHaveText('$140.00');
-    await expect(page.locator('#budget-spent-sub')).toContainText('this week for weekly envelopes');
+    test('a weekly envelope counts the whole week, a monthly one only its month', async ({ page }) => {
+      await add(page, 'Food', '100', 'weekly');
+      await add(page, 'Transport', '200');
+      await expect(row(page, 'Food').locator('.col-period')).toHaveText('WeeklyJun 30 – Jul 6');
+      await expect(row(page, 'Food').locator('.col-spent')).toHaveText('$25.00');
+      await expect(row(page, 'Food').locator('.pulse-bar__fill')).toHaveClass(/--ok/);
+      await expect(row(page, 'Transport').locator('.col-period')).toHaveText('MonthlyJul 1 – Jul 31');
+      await expect(row(page, 'Transport').locator('.col-spent')).toHaveText('$40.00');
+
+      await page.clock.setFixedTime(new Date('2031-07-06T23:00:00')); // Sunday, still the same week
+      await page.reload();
+      await expect(row(page, 'Food').locator('.col-spent')).toHaveText('$25.00');
+
+      await page.clock.setFixedTime(new Date('2031-07-07T00:30:00')); // Monday, a new one
+      await page.reload();
+      await expect(row(page, 'Food').locator('.col-period')).toHaveText('WeeklyJul 7 – Jul 13');
+      await expect(row(page, 'Food').locator('.col-spent')).toHaveText('$50.00');
+      await expect(row(page, 'Transport').locator('.col-spent')).toHaveText('$40.00');
+    });
+
+    test('the cards keep weekly and monthly totals apart', async ({ page }) => {
+      const card = async (id: string, value: string, period: string, weekly: string | null) => {
+        await expect(page.locator(`#${id}`)).toHaveText(value);
+        await expect(page.locator(`#${id}-period`)).toHaveText(period);
+        if (weekly) await expect(page.locator(`#${id}-weekly`)).toHaveText(weekly);
+        else await expect(page.locator(`#${id}-weekly`)).toBeHidden();
+      };
+      await add(page, 'Food', '20', 'weekly');
+      await card('budget-total', '$20.00', 'This week', null);
+      await card('budget-spent', '$25.00', 'This week', null);
+      await card('budget-remaining', '-$5.00', 'This week', null);
+
+      await add(page, 'Transport', '200');
+      await card('budget-total', '$200.00', 'This month', '$20.00 this week');
+      await card('budget-spent', '$40.00', 'This month', '$25.00 this week');
+      await card('budget-remaining', '$160.00', 'This month', '-$5.00 this week');
+
+      await page.getByRole('button', { name: 'Delete Food envelope' }).click();
+      await card('budget-total', '$200.00', 'This month', null);
+    });
+
+    test('the Excel export has the same spending and dates as the page', async ({ page }) => {
+      await add(page, 'Food', '100', 'weekly');
+      await add(page, 'Transport', '200');
+
+      const downloading = page.waitForEvent('download');
+      await page.click('#btn-export');
+      const download = await downloading;
+      expect(download.suggestedFilename()).toBe('pennyso-budget-envelopes.xlsx');
+      const sheet = unzip(await readFile(await download.path()), 'xl/worksheets/sheet1.xml');
+      const cells = [...sheet.matchAll(/<c [^>]*><v>([^<]+)/g)].map(m => m[1]);
+      const day = (iso: string) => String(Date.parse(iso) / 86_400_000 + 25_569); // Excel counts days from 1900
+      expect(cells).toEqual([
+        'Category', 'Period', 'From', 'To', 'Limit', 'Spent', 'Remaining',
+        'Food', 'weekly', day('2031-06-30'), day('2031-07-06'), '100', '25', '75',
+        'Transport', 'monthly', day('2031-07-01'), day('2031-07-31'), '200', '40', '160',
+      ]);
+    });
   });
 
   test('a limit can be edited, and another change does not discard the edit', async ({ page }) => {
@@ -171,25 +220,6 @@ test.describe('budget envelopes', () => {
 
     await page.click('#btn-add-budget');
     await expect(page.locator('#entry-error-msg')).toHaveText('An envelope already exists for Food.');
-  });
-
-  test('the Excel export has every envelope with its spending', async ({ page }) => {
-    await addTransaction(page, { description: 'Groceries', amount: '120.25', type: 'expense', category: 'Food' });
-    await page.goto('/budget.html');
-    await add(page, 'Food', '500');
-    await add(page, 'Transport', '80', 'weekly');
-
-    const downloading = page.waitForEvent('download');
-    await page.click('#btn-export');
-    const download = await downloading;
-    expect(download.suggestedFilename()).toBe('pennyso-budget-envelopes.xlsx');
-    const sheet = unzip(await readFile(await download.path()), 'xl/worksheets/sheet1.xml');
-    const cells = [...sheet.matchAll(/<c [^>]*><v>([^<]+)/g)].map(m => m[1]);
-    expect(cells).toEqual([
-      'Category', 'Period', 'Limit', 'Spent', 'Remaining',
-      'Food', 'monthly', '500', '120.25', '379.75',
-      'Transport', 'weekly', '80', '0', '80',
-    ]);
   });
 
   test('a failed load does not look like having no envelopes or no spending', async ({ page }) => {

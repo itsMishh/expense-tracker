@@ -5,7 +5,7 @@ import * as filter     from '../../data/filters/transaction.filter.js';
 import * as currency   from '../../shared/utils/currency.utils.js';
 import { read, write } from '../../data/db/local-storage.js';
 import { STORAGE_KEYS, CURRENCIES, DEFAULT_CURRENCY, BUDGET_THRESHOLDS } from '../../core/constants/constants.js';
-import type { Budget, Transaction } from '../../core/types/index.js';
+import type { Budget, BudgetPeriod, Transaction } from '../../core/types/index.js';
 import { initContactForm } from '../../shared/utils/contact.utils.js';
 import { showToast } from '../../shared/utils/toast.utils.js';
 import { initNavbar } from '../../shared/utils/nav.utils.js';
@@ -14,6 +14,7 @@ import { requireAuth } from '../../auth/auth.guard.js';
 import { exportRowsToExcel } from '../../shared/utils/export.utils.js';
 import { ICONS } from '../../shared/utils/icons.utils.js';
 import { cell, iconButton, reason } from '../../shared/utils/row.utils.js';
+import { formatDateShort, monthRange, weekRange } from '../../shared/utils/date.utils.js';
 import { periodName, readLimit } from './budget-fields.js';
 import { initOldBudgets } from './old-budgets.js';
 
@@ -23,14 +24,20 @@ function q<T extends HTMLElement>(id: string): T {
   return el;
 }
 
+/** A summary card: the main figure, the period it's for, and a line for weekly envelopes. */
+function summaryCard(id: string) {
+  return { value: q(id), period: q(`${id}-period`), weekly: q(`${id}-weekly`) };
+}
+
+const rangeOf = (period: BudgetPeriod) => (period === 'weekly' ? weekRange() : monthRange());
+
 const runInit = () => {
   if (!requireAuth()) return;
 
   const el = {
-    total:          q('budget-total'),
-    spent:          q('budget-spent'),
-    spentSub:       q('budget-spent-sub'),
-    remaining:      q('budget-remaining'),
+    total:          summaryCard('budget-total'),
+    spent:          summaryCard('budget-spent'),
+    remaining:      summaryCard('budget-remaining'),
     period:         q('current-period'),
     budgetBody:     q('budget-body'),
     breakdownBody:  q('breakdown-body'),
@@ -92,8 +99,8 @@ const runInit = () => {
 
   /** What was spent on an envelope in its own period: this week or this month. */
   function spentOn(b: Budget, expenses: Transaction[]): number {
-    const inPeriod = b.period === 'weekly' ? filter.thisWeek(expenses) : filter.thisMonth(expenses);
-    return filter.sum(filter.byCategory(inPeriod, b.category));
+    const { from, to } = rangeOf(b.period);
+    return filter.sum(filter.byCategory(filter.byDateRange(expenses, from, to), b.category));
   }
 
   function render(): void {
@@ -136,30 +143,39 @@ const runInit = () => {
     render();
   }
 
+  /**
+   * Weekly and monthly envelopes cover different dates, so their totals are never added
+   * together. With both kinds, the card shows the month and has a line for the week.
+   */
+  function renderCard(card: ReturnType<typeof summaryCard>, budgets: Budget[], amountOf: (b: Budget) => number): void {
+    const weekly  = budgets.filter(b => b.period === 'weekly');
+    const monthly = budgets.filter(b => b.period !== 'weekly');
+    const total = (list: Budget[]) => list.reduce((sum, b) => sum + amountOf(b), 0);
+
+    const onlyWeekly = weekly.length > 0 && monthly.length === 0;
+    const main = total(onlyWeekly ? weekly : monthly);
+    card.value.textContent = currency.format(main);
+    card.value.classList.toggle('value--negative', main < 0);
+    card.period.textContent = onlyWeekly ? 'This week' : 'This month';
+
+    card.weekly.hidden = onlyWeekly || weekly.length === 0;
+    card.weekly.textContent = `${currency.format(total(weekly))} this week`;
+    card.weekly.classList.toggle('value--negative', total(weekly) < 0);
+  }
+
   function renderSummary(budgets: Budget[]): void {
-    const totalBudget = budgets.reduce((total, b) => total + b.limit, 0);
-    el.total.textContent = currency.format(totalBudget);
+    renderCard(el.total, budgets, b => b.limit);
 
     if (!expenses) {
       if (spendingFailed) el.statusMsg.textContent = 'Your spending could not be loaded';
       return;
     }
 
-    el.spentSub.textContent = budgets.some(b => b.period === 'weekly')
-      ? 'This month, or this week for weekly envelopes'
-      : 'This month';
-    let totalSpent = 0;
-    let maxPercent = 0; // the fullest envelope decides the message
-    for (const b of budgets) {
-      const spent = spentOn(b, expenses);
-      totalSpent += spent;
-      maxPercent = Math.max(maxPercent, (spent / b.limit) * 100);
-    }
-
-    const remaining = totalBudget - totalSpent;
-    el.spent.textContent = currency.format(totalSpent);
-    el.remaining.textContent = currency.format(remaining);
-    el.remaining.classList.toggle('value--negative', remaining < 0);
+    const spent = new Map(budgets.map(b => [b, spentOn(b, expenses!)]));
+    renderCard(el.spent, budgets, b => spent.get(b)!);
+    renderCard(el.remaining, budgets, b => b.limit - spent.get(b)!);
+    // The fullest envelope decides the message.
+    const maxPercent = Math.max(0, ...budgets.map(b => (spent.get(b)! / b.limit) * 100));
 
     if (maxPercent >= BUDGET_THRESHOLDS.DANGER) {
       el.statusMsg.textContent = "Whoops. Your wallet is crying a little bit, but we’ll figure it out together.";
@@ -181,12 +197,19 @@ const runInit = () => {
   }
 
   function buildEnvelopeRow(b: Budget): HTMLTableRowElement {
+    const { from, to } = rangeOf(b.period);
+    const dates = document.createElement('span');
+    dates.className = 'budget__dates';
+    dates.textContent = `${formatDateShort(from)} – ${formatDateShort(to)}`;
+    const period = document.createElement('div');
+    period.append(periodName(b.period), dates);
+
     const tr = document.createElement('tr');
     tr.className = 'tx-row';
     tr.dataset['id'] = b.id;
     tr.append(
       cell('col-category', 'Category', b.category),
-      cell('col-period', 'Period', periodName(b.period)),
+      cell('col-period', 'Period', period),
       cell('col-limit', 'Limit', currency.format(b.limit)),
       ...spendingCells(b),
       cell('col-actions', '',
@@ -404,9 +427,12 @@ const runInit = () => {
     }
     const rows = all.map(b => {
       const spent = spentOn(b, expenses);
+      const { from, to } = rangeOf(b.period);
       return {
         Category:  b.category,
         Period:    b.period,
+        From:      new Date(`${from}T00:00:00`),
+        To:        new Date(`${to}T00:00:00`),
         Limit:     b.limit,
         Spent:     spent,
         Remaining: b.limit - spent,

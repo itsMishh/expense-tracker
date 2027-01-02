@@ -1,8 +1,5 @@
 import type { Transaction, TransactionType } from '../../core/types/index.js';
-
-function toLocalISO(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
+import { todayISO, weekRange } from '../../shared/utils/date.utils.js';
 
 export function byDate(txs: Transaction[], date: string): Transaction[] {
   return txs.filter(t => t.date === date);
@@ -21,18 +18,12 @@ export function byDateRange(txs: Transaction[], from: string, to: string): Trans
 }
 
 export function today(txs: Transaction[]): Transaction[] {
-  return byDate(txs, toLocalISO(new Date()));
+  return byDate(txs, todayISO());
 }
 
 export function thisWeek(txs: Transaction[]): Transaction[] {
-  const now  = new Date();
-  const day  = now.getDay();
-  const diff = day === 0 ? -6 : 1 - day;
-  const mon  = new Date(now);
-  mon.setDate(now.getDate() + diff);
-  const sun = new Date(mon);
-  sun.setDate(mon.getDate() + 6);
-  return byDateRange(txs, toLocalISO(mon), toLocalISO(sun));
+  const { from, to } = weekRange();
+  return byDateRange(txs, from, to);
 }
 
 export function thisMonth(txs: Transaction[]): Transaction[] {

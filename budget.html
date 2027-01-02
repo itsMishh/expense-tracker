@@ -107,7 +107,8 @@
             </svg>
           </div>
           <p class="card__value" id="budget-total" aria-live="polite" aria-atomic="true">—</p>
-          <p class="card__sub">Sum of all envelopes</p>
+          <p class="card__sub" id="budget-total-period">This month</p>
+          <p class="card__weekly" id="budget-total-weekly" aria-live="polite" aria-atomic="true" hidden></p>
         </article>
 
         <article class="card card--expense" role="listitem">
@@ -120,7 +121,8 @@
             </svg>
           </div>
           <p class="card__value" id="budget-spent" aria-live="polite" aria-atomic="true">—</p>
-          <p class="card__sub" id="budget-spent-sub">This month</p>
+          <p class="card__sub" id="budget-spent-period">This month</p>
+          <p class="card__weekly" id="budget-spent-weekly" aria-live="polite" aria-atomic="true" hidden></p>
         </article>
 
         <article class="card card--income" role="listitem">
@@ -132,6 +134,8 @@
             </svg>
           </div>
           <p class="card__value" id="budget-remaining" aria-live="polite" aria-atomic="true">—</p>
+          <p class="card__sub" id="budget-remaining-period">This month</p>
+          <p class="card__weekly" id="budget-remaining-weekly" aria-live="polite" aria-atomic="true" hidden></p>
           <p class="card__sub" id="budget-status-message">Across all envelopes</p>
         </article>
 
