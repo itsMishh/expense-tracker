@@ -80,15 +80,19 @@ function normalizeType(raw: unknown): TransactionType | null {
 }
 
 /** Strips currency symbols, thousands separators, and stray whitespace; "(12.34)" (the
- *  accounting convention for negative) becomes -12.34. Returns NaN if nothing usable. */
+ *  accounting convention for negative) becomes -12.34. A comma before the last one or two
+ *  digits is a decimal comma ("12,50", "1.234,50"). Returns NaN if nothing usable. */
 function normalizeAmount(raw: unknown): number {
   if (typeof raw === 'number') return raw;
   const original = String(raw ?? '').trim();
   if (!original) return NaN;
   const isParenNegative = /^\(.*\)$/.test(original);
-  const stripped = (isParenNegative ? original.slice(1, -1) : original).replace(/[^0-9.\-]/g, '');
-  if (!stripped) return NaN;
-  const n = parseFloat(stripped);
+  const stripped = (isParenNegative ? original.slice(1, -1) : original).replace(/[^0-9.,\-]/g, '');
+  const isDecimalComma = /,\d{1,2}$/.test(stripped);
+  if (isDecimalComma && stripped.split(',').length > 2) return NaN; // "1,234,50" could be either
+  const n = parseFloat(isDecimalComma
+    ? stripped.replace(/\./g, '').replace(',', '.')
+    : stripped.replace(/,/g, ''));
   if (isNaN(n)) return NaN;
   return isParenNegative ? -Math.abs(n) : n;
 }

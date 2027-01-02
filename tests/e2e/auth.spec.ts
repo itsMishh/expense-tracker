@@ -73,6 +73,19 @@ test.describe('authentication', () => {
     await expect(page).toHaveURL(/login\.html$/);
   });
 
+  test('a session the server no longer accepts goes back to login', async ({ page }) => {
+    await signUp(page);
+    await page.evaluate(() => {
+      const session = JSON.parse(localStorage.getItem('ec_auth_session')!);
+      localStorage.setItem('ec_auth_session', JSON.stringify({ ...session, token: 'expired' }));
+    });
+
+    await page.goto('/expenses.html');
+
+    await expect(page).toHaveURL(/login\.html$/);
+    await expect(page.locator('#login-form')).toBeVisible();
+  });
+
   test('an already-authenticated visitor skips the login page', async ({ page }) => {
     await signUp(page);
 

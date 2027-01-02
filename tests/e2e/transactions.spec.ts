@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addTransaction, signUp } from './helpers';
+import { addTransaction, signUp, today } from './helpers';
 
 test.describe('transactions', () => {
   test.beforeEach(async ({ page }) => {
@@ -42,6 +42,47 @@ test.describe('transactions', () => {
 
     await expect(page.locator('#entry-error-msg')).toBeVisible();
     await expect(page.locator('#transaction-body')).not.toContainText('Missing the amount');
+  });
+
+  for (const path of ['/index.html', '/expenses.html']) {
+    test(`pressing Enter twice adds one transaction on ${path}`, async ({ page }) => {
+      await page.goto(path);
+      await page.fill('#input-desc', 'Coffee');
+      await page.fill('#input-amount', '4.50');
+      await page.locator('#input-amount').press('Enter');
+      await page.locator('#input-amount').press('Enter');
+
+      await expect(page.locator('#transaction-body tr')).toHaveCount(1);
+      await page.reload();
+      await expect(page.locator('#transaction-body tr')).toHaveCount(1);
+    });
+  }
+
+  test('a spreadsheet amount with a decimal comma keeps its value', async ({ page }) => {
+    const amounts = ['12,50', '1.234,50', '1,234.50', '1,234', '$7.25', '1,234,50'];
+    const file = await page.evaluate(({ amounts, date }) => {
+      const { XLSX } = window as any;
+      const book = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(amounts.map(a => (
+        { Description: `Row ${a}`, Amount: a, Type: 'Expense', Category: 'Food', Date: date }))), 'Sheet1');
+      return XLSX.write(book, { type: 'base64', bookType: 'xlsx' }) as string;
+    }, { amounts, date: today() });
+    await page.setInputFiles('#input-import', {
+      name: 'amounts.xlsx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer: Buffer.from(file, 'base64'),
+    });
+
+    await expect(page.locator('.app-toast')).toContainText('Imported 5, skipped 1');
+    const saved = await page.locator('#transaction-body tr').evaluateAll(rows => rows.map(r =>
+      `${r.querySelector('.col-desc')!.textContent} = ${r.querySelector('.col-amount')!.textContent}`));
+    expect(saved.sort()).toEqual([
+      'Row $7.25 = $7.25',
+      'Row 1,234 = $1,234.00',
+      'Row 1,234.50 = $1,234.50',
+      'Row 1.234,50 = $1,234.50',
+      'Row 12,50 = $12.50',
+    ]);
   });
 
   test('a deleted transaction can be restored with undo', async ({ page }) => {

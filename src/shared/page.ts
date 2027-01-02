@@ -74,7 +74,7 @@ export function init(config: PageConfig): void {
     const categoryOptions = q<HTMLDataListElement>('input-category-options');
 
     const btn = {
-      add:      q('btn-add'),
+      add:      q<HTMLButtonElement>('btn-add'),
       currency: q('btn-currency-toggle'),
       export:   q('btn-export'),
       import:   q('btn-import'),
@@ -400,6 +400,7 @@ export function init(config: PageConfig): void {
     }
 
     async function onAdd(): Promise<void> {
+      if (btn.add.disabled) return;
       hideError();
       const desc   = input.desc.value.trim();
       const amount = input.amount.value.trim();
@@ -411,6 +412,7 @@ export function init(config: PageConfig): void {
       if (!isTransactionType(input.type.value)) { showError('Type must be income or expense.'); return; }
       const type = input.type.value;
 
+      btn.add.disabled = true; // a second Enter while saving would add it twice
       try {
         await repo.add({
           description: desc,
@@ -423,6 +425,8 @@ export function init(config: PageConfig): void {
         console.error('[page] failed to add transaction', e);
         showError('Could not save — check your connection and try again.');
         return;
+      } finally {
+        btn.add.disabled = false;
       }
       rememberCategory(cat);
 
